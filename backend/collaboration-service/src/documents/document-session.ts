@@ -2,9 +2,10 @@ import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 import * as syncProtocol from 'y-protocols/sync';
 import * as Y from 'yjs';
-import type { Connection } from '../connection';
+import { Connection } from '../connection';
 import { encodeFrame, FrameKind } from '../document-frames';
 import { DocumentAwareness } from './document-awareness';
+import { onlyOwnVotes, PollGuard } from './poll-guard';
 import type { DocumentPersistence } from '../persistence/document-persistence';
 
 export type PersistenceOptions = {
@@ -52,6 +53,7 @@ export class DocumentSession {
   private retryTimer?: ReturnType<typeof setTimeout>;
   private destroyed = false;
   private readonly awareness: DocumentAwareness;
+  private readonly polls: PollGuard;
 
   constructor(
     readonly documentId: number,
@@ -61,6 +63,10 @@ export class DocumentSession {
   ) {
     this.updatesSinceCompaction = pendingUpdates;
     doc.on('update', this.onUpdate);
+    // Updates are applied with their connection as origin, so it names the user who voted.
+    this.polls = new PollGuard(doc, (origin) =>
+      origin instanceof Connection ? origin.user.id : undefined,
+    );
     this.awareness = new DocumentAwareness(doc, (update, origin) => {
       const frame = awarenessFrame(this.documentId, update);
       for (const connection of this.members.keys())
@@ -110,7 +116,9 @@ export class DocumentSession {
 
   /**
    * Handles one y-protocols sync message. Anyone who joined may ask for state (step 1), but only
-   * editors may change the document: updates from anyone else are dropped, never applied. Throws
+   * editors may change the document. Members who may only read may still vote: their update is
+   * applied if it changes nothing but their own poll votes, and dropped otherwise. Votes in an
+   * editor's update are checked too, and any written under someone else's name are undone. Throws
    * on a message that is not valid; nothing has been applied then.
    */
   receiveSync(connection: Connection, payload: Uint8Array) {
@@ -128,10 +136,13 @@ export class DocumentSession {
     // y-protocols logs and swallows a malformed update, so check it first to be able to refuse it.
     Y.decodeUpdate(update);
     if (!member.canEdit) {
-      this.announceAccess(connection, false);
-      return;
+      if (!onlyOwnVotes(this.doc, update, connection.user.id)) {
+        this.announceAccess(connection, false);
+        return;
+      }
     }
     Y.applyUpdate(this.doc, update, connection);
+    this.polls.repair();
   }
 
   private replyToStateRequest(connection: Connection, decoder: decoding.Decoder) {
@@ -158,6 +169,7 @@ export class DocumentSession {
     this.clearTimers();
     clearTimeout(this.retryTimer);
     this.doc.off('update', this.onUpdate);
+    this.polls.destroy();
     this.doc.destroy();
     this.members.clear();
   }
