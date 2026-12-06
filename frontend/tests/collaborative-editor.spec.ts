@@ -194,4 +194,40 @@ test.describe('read-only behaviour', () => {
     collaboration.edit((text) => text.insert(text.length, '\n\nmore'));
     await expect(page.locator('.markdown-content')).toContainText('more');
   });
+
+  test('a :::poll block is a voting widget whose votes sync both ways', async ({ page }) => {
+    const collaboration = await mockCollaboration(page, {
+      markdown: ':::poll "What should our backend be?"\n- Node.js\n- Go\n- Python\n:::',
+    });
+    await openDocument(page);
+
+    const poll = page.getByTestId('poll-block');
+    await expect(poll.getByRole('heading')).toHaveText('What should our backend be?');
+    const go = poll.getByRole('button', { name: /Go/ });
+    const python = poll.getByRole('button', { name: /Python/ });
+    await expect(go).toBeEnabled();
+
+    // My vote reaches the service as user 7's ballot.
+    await go.click();
+    await expect(go).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => Object.values(collaboration.votes())).toEqual(['Go']);
+    const [myKey] = Object.keys(collaboration.votes());
+    expect(myKey).toMatch(/:7$/);
+
+    // Someone else's vote arrives live.
+    const pollId = myKey.slice(0, myKey.lastIndexOf(':'));
+    collaboration.vote(`${pollId}:8`, 'Python');
+    await expect(poll).toContainText('2 votes');
+    await expect(python).toContainText('1 · 50%');
+
+    // Changing my vote moves it: still one ballot each.
+    await python.click();
+    await expect(python).toHaveAttribute('aria-pressed', 'true');
+    await expect(go).toHaveAttribute('aria-pressed', 'false');
+    await expect(poll).toContainText('2 votes');
+    await expect.poll(() => collaboration.votes()[myKey]).toBe('Python');
+
+    // The Markdown text never changed.
+    expect(collaboration.text()).toContain(':::poll "What should our backend be?"');
+  });
 });

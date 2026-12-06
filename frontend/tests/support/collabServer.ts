@@ -31,6 +31,10 @@ export type MockCollaboration = {
   setCanEdit(canEdit: boolean): void;
   /** Edits the document as another user would; connected pages receive the change. */
   edit(change: (text: Y.Text) => void): void;
+  /** Casts (or, with undefined, withdraws) a poll vote as another user would. */
+  vote(key: string, option: string | undefined): void;
+  /** Poll votes as the service holds them: "<pollId>:<userId>" → option. */
+  votes(): Record<string, unknown>;
   /** Shows another user's cursor at `index` in every connected page. */
   showCursor(name: string, color: string, index: number): void;
   /** Ends every document connection as a network failure would. */
@@ -49,6 +53,16 @@ export async function mockCollaboration(
   const broadcast = (build: (documentId: number) => Uint8Array) => {
     for (const socket of sockets)
       if (socket.documentId) socket.send(Buffer.from(build(socket.documentId)));
+  };
+  /** Applies a change made by "someone else" and pushes the resulting updates to every page. */
+  const remoteChange = (change: () => void) => {
+    const updates: Uint8Array[] = [];
+    const collect = (update: Uint8Array) => updates.push(update);
+    doc.on('update', collect);
+    change();
+    doc.off('update', collect);
+    for (const update of updates)
+      broadcast((id) => makeFrame(id, FrameKind.Sync, (e) => syncProtocol.writeUpdate(e, update)));
   };
   const remote = new awarenessProtocol.Awareness(new Y.Doc());
   const state: MockCollaboration = {
@@ -70,16 +84,16 @@ export async function mockCollaboration(
           );
     },
     edit(change) {
-      const updates: Uint8Array[] = [];
-      const collect = (update: Uint8Array) => updates.push(update);
-      doc.on('update', collect);
-      change(doc.getText('content'));
-      doc.off('update', collect);
-      for (const update of updates)
-        broadcast((id) =>
-          makeFrame(id, FrameKind.Sync, (e) => syncProtocol.writeUpdate(e, update)),
-        );
+      remoteChange(() => change(doc.getText('content')));
     },
+    vote(key, option) {
+      remoteChange(() => {
+        const votes = doc.getMap('pollVotes');
+        if (option === undefined) votes.delete(key);
+        else votes.set(key, option);
+      });
+    },
+    votes: () => doc.getMap('pollVotes').toJSON(),
     showCursor(name, color, index) {
       const position = Y.createRelativePositionFromTypeIndex(doc.getText('content'), index);
       remote.setLocalState({

@@ -275,6 +275,40 @@ test.describe('connecting and syncing', () => {
     expect(socket.syncFrames()).toHaveLength(0);
   });
 
+  test('a connection that may only read still sends its own poll votes, and nothing else', () => {
+    const { collab, service, connect } = setup({ markdown: 'text' });
+    service.canEdit = false;
+    collab.start();
+    const socket = connect();
+
+    socket.clear();
+    collab.text.insert(0, 'forged ');
+    expect(socket.syncFrames()).toHaveLength(0);
+    collab.vote('p1', 7, 'Go');
+    expect(socket.syncFrames()).toHaveLength(1);
+  });
+
+  test('votes from anyone reach vote subscribers, never text subscribers', () => {
+    const { collab, service, connect } = setup();
+    collab.start();
+    const socket = connect();
+    let voteChanges = 0;
+    let textChanges = 0;
+    collab.subscribeVotes(() => voteChanges++);
+    collab.subscribeText(() => textChanges++);
+    const before = collab.getVotesVersion();
+
+    collab.vote('p1', 7, 'Go');
+    service.process(socket);
+    expect(service.doc.getMap('pollVotes').toJSON()).toEqual({ 'p1:7': 'Go' });
+    expect(voteChanges).toBe(1);
+    expect(textChanges).toBe(0);
+    expect(collab.getVotesVersion()).toBeGreaterThan(before);
+    // Undo is for typing: it must not take a vote back.
+    collab.undoManager.undo();
+    expect(collab.votes.get('p1:7')).toBe('Go');
+  });
+
   test('a permission change from the server takes effect at once', () => {
     const { collab, service, connect } = setup();
     collab.start();

@@ -18,6 +18,7 @@ import {
   type ClientMessage,
 } from '@/src/presence/protocol';
 import { decodeFrame, encodeFrame, FrameKind } from './frames';
+import { castVote, POLL_VOTES_FIELD, VOTE_ORIGIN } from './pollVotes';
 
 /** The part of the browser's WebSocket the provider uses, so tests can substitute a fake. */
 export interface DocumentSocket {
@@ -63,6 +64,8 @@ type Options = {
 export class DocumentCollaboration {
   readonly doc = new Y.Doc();
   readonly text = this.doc.getText(CONTENT_FIELD);
+  /** Poll ballots, beside the text and never inside it (see pollVotes.ts). */
+  readonly votes = this.doc.getMap<unknown>(POLL_VOTES_FIELD);
   readonly awareness = new awarenessProtocol.Awareness(this.doc);
   /** Undoes only this user's changes: remote updates are applied with another origin. */
   readonly undoManager = new Y.UndoManager(this.text);
@@ -76,6 +79,8 @@ export class DocumentCollaboration {
   private readonly listeners = new Set<() => void>();
   private readonly textListeners = new Set<() => void>();
   private textCache?: string;
+  private readonly voteListeners = new Set<() => void>();
+  private votesVersion = 0;
   private readonly documentId: number;
   private readonly createSocket: () => DocumentSocket;
   private readonly scheduler: Scheduler;
@@ -102,6 +107,10 @@ export class DocumentCollaboration {
       this.textCache = undefined;
       for (const listener of this.textListeners) listener();
     });
+    this.votes.observe(() => {
+      this.votesVersion++;
+      for (const listener of this.voteListeners) listener();
+    });
   }
 
   getSnapshot = () => this.snapshot;
@@ -127,6 +136,24 @@ export class DocumentCollaboration {
     };
   };
 
+  /** Bumped on every vote anywhere in the document, for useSyncExternalStore. */
+  getVotesVersion = () => this.votesVersion;
+
+  subscribeVotes = (listener: () => void) => {
+    this.voteListeners.add(listener);
+    return () => {
+      this.voteListeners.delete(listener);
+    };
+  };
+
+  /**
+   * Casts, changes or withdraws the user's vote in one poll. Applied locally at once; sent now if
+   * connected, otherwise by the sync handshake after the next reconnect, like offline typing.
+   */
+  vote(pollId: string, userId: number, option: string | undefined) {
+    castVote(this.doc, pollId, userId, option);
+  }
+
   start() {
     this.update({});
     this.connect();
@@ -142,6 +169,7 @@ export class DocumentCollaboration {
     this.detach();
     this.listeners.clear();
     this.textListeners.clear();
+    this.voteListeners.clear();
     this.awareness.destroy();
     this.undoManager.destroy();
     this.doc.destroy();
@@ -284,8 +312,10 @@ export class DocumentCollaboration {
   }
 
   private readonly onDocumentUpdate = (update: Uint8Array, origin: unknown) => {
-    // Only editors send; a server that disagrees drops the update and says so.
-    if (origin === this || !this.joined || this.snapshot.canEdit !== true) return;
+    // Editors send everything. Members who may only read send nothing but their own votes, which
+    // the server accepts from them; it drops anything else and says so.
+    if (origin === this || !this.joined) return;
+    if (this.snapshot.canEdit !== true && origin !== VOTE_ORIGIN) return;
     this.transmitFrame(FrameKind.Sync, (encoder) => syncProtocol.writeUpdate(encoder, update));
   };
 
