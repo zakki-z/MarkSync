@@ -132,6 +132,20 @@
   font-size: 13px;
   color: var(--foreground-secondary);
 }
+/* The poll widget sits inside the prose but is UI, not prose: undo the list and heading styles. */
+.markdown-content .poll-block ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.markdown-content .poll-block li {
+  margin: 0;
+  padding: 0;
+}
+.markdown-content .poll-block h3 {
+  margin: 0;
+  font-size: 15px;
+}
 .markdown-content hr {
   border: none;
   border-top: 1px solid var(--panel-border);
