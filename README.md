@@ -140,6 +140,27 @@ Open a document in two browsers to edit it together: changes appear as they are 
 
 Manual checks: type in two browsers (two accounts) at the same time; switch one to **Offline** in DevTools, type, then go back online; run `docker compose restart collaboration` and reopen the document; open it as a Viewer and try to type (the editor is read-only, and a forged update is ignored by the server).
 
+### Live polls (Task 4)
+
+A `:::poll` block in a document is rendered as a voting widget instead of text:
+
+```md
+:::poll "What should our backend be?"
+- Node.js
+- Go
+- Python
+:::
+```
+
+| Rule | Behaviour |
+| --- | --- |
+| Parsing | A micromark tokenizer (`frontend/src/markdown/poll/syntax.ts`) recognises the block while remark parses, and a tree builder adds a custom `pollBlock` node with `question` and `options`. No regex runs over the document before parsing. A block that is not finished (no closing `:::`, a line that is not an option) is shown as plain text. |
+| Rendering | `pollBlock` → `<poll-block>` (remark-rehype handler) → `PollBlockView`, a widget with one button per option, live counts and the user's choice. |
+| Votes | A Yjs map `pollVotes` beside the text: `"<pollId>:<userId>" → option`. One key per user per poll, so a user has one vote, can change or withdraw it, and cannot add more. The Markdown never changes when someone votes. |
+| Server rules | The Collaboration service undoes any vote written under another user's id or with an invalid value. Viewers may vote (only their own key, nothing else); everything else from them is still dropped. |
+
+Manual check: put the block above in a document, open it in two browsers with two accounts, vote in both, change a vote. Details: [docs/task-4-poll-block.md](docs/task-4-poll-block.md).
+
 ### Persistence and migrations
 
 `postgres_data` holds the three PostgreSQL databases and `mongo_data` the Yjs state of collaborative documents; `docker compose down -v` deletes both. `docker compose down` preserves it; `docker compose down -v` deletes it. Auth creates missing user tables without deleting existing rows; on startup it also adds and backfills the `users.username` column (from the email's local part) if an older database lacks it. Document schema is managed by `V1__create_documents.sql`; Hibernate only validates it. Flyway baselines an existing Hibernate-managed schema at version 0, then applies the non-destructive migration and owner index. Existing incompatible schemas fail validation rather than being silently rewritten.
@@ -167,7 +188,7 @@ User ids are stored as plain strings with no foreign keys, because users live in
 8. Sign in with an account that is not a member: private documents are absent and joining the workspace over `/ws` is refused.
 9. Sign out and revisit `/documents`: you return to `/auth`; protected API requests return 401.
 
-The preview supports headings, paragraphs, emphasis, lists, quotes, links, and fenced code. Raw HTML is escaped and unsafe link schemes are not rendered. It is a small Markdown subset, not a complete CommonMark implementation.
+The preview is rendered by an AST pipeline (unified/remark, with GFM tables, task lists and strikethrough). Raw HTML is escaped and unsafe link schemes are dropped.
 
 ## Automated checks
 
