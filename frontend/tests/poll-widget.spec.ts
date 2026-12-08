@@ -54,7 +54,8 @@ test.describe('renderer', () => {
   test('HTML is shown as text and unsafe links are not links', () => {
     const html = renderToStaticMarkup(
       createElement(MarkdownPreview, {
-        markdown: '<script>alert(1)</script>\n\n[bad](javascript:alert(1)) [ok](https://example.com)',
+        markdown:
+          '<script>alert(1)</script>\n\n[bad](javascript:alert(1)) [ok](https://example.com)',
       }),
     );
     expect(html).not.toContain('<script>');

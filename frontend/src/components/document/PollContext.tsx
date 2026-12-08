@@ -13,9 +13,7 @@ export type PollEnvironment = {
   canVote: boolean;
 };
 
-
 export const PollContext = createContext<PollEnvironment>({ canVote: false });
-
 
 export function usePollEnvironment(): PollEnvironment {
   return useContext(PollContext);

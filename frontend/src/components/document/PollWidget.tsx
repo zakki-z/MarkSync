@@ -14,7 +14,6 @@ type Props = {
 const noSubscription = () => () => {};
 const noVersion = () => 0;
 
-
 // Task 4 Part 2: what a pollBlock node looks like on screen. Editors vote by clicking an option;
 // results appear only once they have voted. Viewers cannot vote, so they see the results.
 export function PollWidget({ pollId, question, options }: Props) {

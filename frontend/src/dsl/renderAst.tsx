@@ -2,8 +2,6 @@ import type { ReactNode } from 'react';
 import type { Root, RootContent } from 'mdast';
 import { PollWidget } from '@/src/components/document/PollWidget';
 
-
-
 function isSafeUrl(url: string): boolean {
   return /^(https?:\/\/|mailto:|\/[^/]|#)/i.test(url);
 }
@@ -46,7 +44,6 @@ export function renderNode(node: RootContent, key: number): ReactNode {
     case 'thematicBreak':
       return <hr key={key} />;
 
-
     case 'text':
       return node.value;
     case 'strong':
@@ -66,7 +63,6 @@ export function renderNode(node: RootContent, key: number): ReactNode {
         <span key={key}>{renderChildren(node.children)}</span>
       );
     case 'html':
-
       return node.value;
 
     // ---- our custom node from Part 1 ----
@@ -84,7 +80,6 @@ export function renderNode(node: RootContent, key: number): ReactNode {
       return null;
   }
 }
-
 
 export function renderAst(tree: Root): ReactNode[] {
   return renderChildren(tree.children);

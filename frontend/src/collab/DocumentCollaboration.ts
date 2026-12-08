@@ -64,7 +64,7 @@ type Options = {
 export class DocumentCollaboration {
   readonly doc = new Y.Doc();
   readonly text = this.doc.getText(CONTENT_FIELD);
-    /** Poll votes, "<pollId>::<userId>" → option. A separate shared map: voting never edits the text. */
+  /** Poll votes, "<pollId>::<userId>" → option. A separate shared map: voting never edits the text. */
   readonly votes = this.doc.getMap<string>(POLL_VOTES_FIELD);
   readonly awareness = new awarenessProtocol.Awareness(this.doc);
   /** Undoes only this user's changes: remote updates are applied with another origin. */
@@ -107,7 +107,7 @@ export class DocumentCollaboration {
       this.textCache = undefined;
       for (const listener of this.textListeners) listener();
     });
-        // Any vote, ours or someone else's, bumps the version and tells the poll widgets.
+    // Any vote, ours or someone else's, bumps the version and tells the poll widgets.
     this.votes.observe(() => {
       this.votesVersion++;
       for (const listener of this.voteListeners) listener();
