@@ -389,7 +389,13 @@ export function DocumentEditor({ document: initial, user, onDeleted, onSessionEx
       )}
       <div className="min-h-0 flex-1 overflow-auto px-5 py-6 sm:px-8">
         <div className="mx-auto max-w-reading">
-          <LivePreview collab={live?.collab} live={synced} fallback={saved.markdown} />
+                    <LivePreview
+            collab={live?.collab}
+            live={synced}
+            fallback={saved.markdown}
+            userId={user?.id}
+            canVote={editable}
+          />
         </div>
       </div>
       {readOnly && (

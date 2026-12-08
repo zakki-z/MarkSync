@@ -1,6 +1,8 @@
 'use client';
 
+import { useMemo } from 'react';
 import type { DocumentCollaboration } from '@/src/collab/DocumentCollaboration';
+import { PollContext } from '@/src/components/document/PollContext';
 import { countWords } from '@/src/components/document/editorState';
 import { useDocumentText } from '@/src/hooks/useDocumentText';
 import { useThrottledValue } from '@/src/hooks/useThrottledValue';
@@ -46,11 +48,25 @@ export function TextStats(props: Props) {
 const LARGE_DOCUMENT = 100_000;
 const PREVIEW_INTERVAL_MS = 150;
 
-export function LivePreview(props: Props) {
+type PreviewProps = Props & {
+  /** The signed-in user's id, used to save their poll votes. */
+  userId?: number;
+  /** Whether this user may vote in polls (editors only). */
+  canVote: boolean;
+};
+
+export function LivePreview(props: PreviewProps) {
   const markdown = useDocumentText(props.collab, props.live, props.fallback);
   const shown = useThrottledValue(
     markdown,
     markdown.length > LARGE_DOCUMENT ? PREVIEW_INTERVAL_MS : 0,
   );
-  return <MarkdownPreview markdown={shown} />;
+  const { collab, userId, canVote } = props;
+  // useMemo keeps the same object while nothing changes, so polls do not re-render needlessly.
+  const pollEnvironment = useMemo(() => ({ collab, userId, canVote }), [collab, userId, canVote]);
+  return (
+    <PollContext.Provider value={pollEnvironment}>
+      <MarkdownPreview markdown={shown} />
+    </PollContext.Provider>
+  );
 }
