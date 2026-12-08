@@ -195,3 +195,24 @@ test.describe('read-only behaviour', () => {
     await expect(page.locator('.markdown-content')).toContainText('more');
   });
 });
+
+test.describe('polls', () => {
+  test('a poll can be voted on, and the vote reaches the service', async ({ page }) => {
+    const collaboration = await mockCollaboration(page, {
+      markdown: ':::poll "What should our backend be?"\n- Node.js\n- Go\n- Python\n:::',
+    });
+    await openDocument(page);
+
+    const poll = page.getByTestId('poll-block');
+    await expect(poll).toContainText('What should our backend be?');
+    await expect(poll).toContainText('Vote to see the results.');
+
+    await poll.getByRole('button', { name: /Go/ }).click();
+    await expect(poll.getByRole('button', { name: /Go/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(poll).toContainText('1 vote (100%)');
+    // The vote arrived in the shared document on the "server", saved under user 7.
+    await expect
+      .poll(() => Object.entries(collaboration.doc.getMap('pollVotes').toJSON()))
+      .toEqual([[expect.stringMatching(/::7$/), expect.stringContaining('Go')]]);
+  });
+});

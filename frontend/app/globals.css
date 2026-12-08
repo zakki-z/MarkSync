@@ -132,6 +132,54 @@
   font-size: 13px;
   color: var(--foreground-secondary);
 }
+/* Task 4: the poll widget inside the preview. */
+.markdown-content .poll-block {
+  margin: 1.5em 0;
+  padding: 16px 18px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+}
+.markdown-content .poll-question {
+  margin: 0 0 12px;
+  font-weight: 600;
+}
+.markdown-content .poll-block ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.markdown-content .poll-block li {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.markdown-content .poll-block button {
+  padding: 6px 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.markdown-content .poll-block button[aria-pressed='true'] {
+  border-color: var(--accent-ring);
+  font-weight: 600;
+}
+.markdown-content .poll-block button:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+.markdown-content :where(.poll-result, .poll-footer) {
+  color: var(--muted-foreground);
+  font-size: 0.875em;
+}
+.markdown-content .poll-footer {
+  margin: 12px 0 0;
+}
 .markdown-content hr {
   border: none;
   border-top: 1px solid var(--panel-border);
