@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Root, RootContent } from 'mdast';
+import { PollWidget } from '@/src/components/document/PollWidget';
 
 
 
@@ -71,14 +72,12 @@ export function renderNode(node: RootContent, key: number): ReactNode {
     // ---- our custom node from Part 1 ----
     case 'pollBlock':
       return (
-        <div key={key} className="poll-block">
-          <strong>{node.question}</strong>
-          <ul>
-            {node.options.map((option) => (
-              <li key={option}>{option}</li>
-            ))}
-          </ul>
-        </div>
+        <PollWidget
+          key={key}
+          pollId={node.pollId}
+          question={node.question}
+          options={node.options}
+        />
       );
 
     default:
