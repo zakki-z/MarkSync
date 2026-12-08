@@ -18,6 +18,7 @@ import {
   type ClientMessage,
 } from '@/src/presence/protocol';
 import { decodeFrame, encodeFrame, FrameKind } from './frames';
+import { castPollVote, encodeVoteKey, POLL_VOTES_FIELD } from '@/src/dsl/pollCompiler';
 
 /** The part of the browser's WebSocket the provider uses, so tests can substitute a fake. */
 export interface DocumentSocket {
@@ -63,6 +64,8 @@ type Options = {
 export class DocumentCollaboration {
   readonly doc = new Y.Doc();
   readonly text = this.doc.getText(CONTENT_FIELD);
+    /** Poll votes, "<pollId>::<userId>" → option. A separate shared map: voting never edits the text. */
+  readonly votes = this.doc.getMap<string>(POLL_VOTES_FIELD);
   readonly awareness = new awarenessProtocol.Awareness(this.doc);
   /** Undoes only this user's changes: remote updates are applied with another origin. */
   readonly undoManager = new Y.UndoManager(this.text);
@@ -76,6 +79,8 @@ export class DocumentCollaboration {
   private readonly listeners = new Set<() => void>();
   private readonly textListeners = new Set<() => void>();
   private textCache?: string;
+  private readonly voteListeners = new Set<() => void>();
+  private votesVersion = 0;
   private readonly documentId: number;
   private readonly createSocket: () => DocumentSocket;
   private readonly scheduler: Scheduler;
@@ -102,6 +107,11 @@ export class DocumentCollaboration {
       this.textCache = undefined;
       for (const listener of this.textListeners) listener();
     });
+        // Any vote, ours or someone else's, bumps the version and tells the poll widgets.
+    this.votes.observe(() => {
+      this.votesVersion++;
+      for (const listener of this.voteListeners) listener();
+    });
   }
 
   getSnapshot = () => this.snapshot;
@@ -126,7 +136,28 @@ export class DocumentCollaboration {
       this.textListeners.delete(listener);
     };
   };
+  /** Changes whenever any vote changes. Poll widgets use it with useSyncExternalStore. */
+  getVotesVersion = () => this.votesVersion;
 
+  subscribeVotes = (listener: () => void) => {
+    this.voteListeners.add(listener);
+    return () => {
+      this.voteListeners.delete(listener);
+    };
+  };
+
+  /**
+   * Casts, changes or withdraws a vote. One key per user per poll, so a user can never have more
+   * than one vote: voting again replaces it, and clicking the current choice removes it.
+   */
+  vote(pollId: string, userId: number, option: string) {
+    const key = encodeVoteKey(pollId, String(userId));
+    if (this.votes.get(key) === option) {
+      this.votes.delete(key);
+    } else {
+      castPollVote(this.votes, pollId, String(userId), option);
+    }
+  }
   start() {
     this.update({});
     this.connect();
@@ -142,6 +173,7 @@ export class DocumentCollaboration {
     this.detach();
     this.listeners.clear();
     this.textListeners.clear();
+    this.voteListeners.clear();
     this.awareness.destroy();
     this.undoManager.destroy();
     this.doc.destroy();
