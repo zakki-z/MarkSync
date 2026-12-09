@@ -6,16 +6,21 @@ import {
   Columns2,
   Eye,
   Globe,
+  ListChecks,
+  Loader2,
   Lock,
   LogIn,
   MoreHorizontal,
   Pencil,
   Save,
+  ShieldAlert,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { toast } from 'sonner';
+import { injectAgentMarkdown, type AgentMode } from '@/src/ai/agent';
 import type { AuthUser } from '@/src/authService';
 import { ApiError } from '@/src/apiClient';
 import { signInPath } from '@/src/auth/authState';
@@ -247,9 +252,11 @@ export function DocumentEditor({ document: initial, user, onDeleted, onSessionEx
   const updateDocument = useUpdateDocument().mutateAsync;
   const deleteDocument = useDeleteDocument().mutateAsync;
   const mutationPending = useRef(false);
+  const aiPending = useRef(false);
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState(toDraft(initial));
   const [busy, setBusy] = useState(false);
+  const [aiRunning, setAiRunning] = useState(false);
   const [savedAt, setSavedAt] = useState<number>();
   const [error, setError] = useState('');
   const [mode, setMode] = useState<Mode>('split');
@@ -294,6 +301,55 @@ export function DocumentEditor({ document: initial, user, onDeleted, onSessionEx
     } finally {
       mutationPending.current = false;
       setBusy(false);
+    }
+  };
+
+  const runAgent = async (agentMode: AgentMode) => {
+    if (aiPending.current || !live || !editable) return;
+    const markdown = live.collab.getText();
+    if (!markdown.trim()) {
+      toast.info('Write some Markdown in the document before running the AI Agent.');
+      return;
+    }
+    aiPending.current = true;
+    setAiRunning(true);
+    setError('');
+    try {
+      const response = await fetch('/api/ai/agent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          mode: agentMode,
+          title: draft.title || saved.title,
+          markdown,
+        }),
+      });
+      if (response.status === 401) {
+        onSessionExpired();
+        return;
+      }
+      const data = (await response.json().catch(() => null)) as {
+        detail?: string;
+        summary?: string;
+        injectedMarkdown?: string | null;
+      } | null;
+      if (!response.ok) {
+        throw new Error(data?.detail || 'AI Agent request failed.');
+      }
+      if (data?.injectedMarkdown) {
+        injectAgentMarkdown(live.collab.doc, live.collab.text, data.injectedMarkdown);
+        toast.success(data.summary || 'AI Agent updated the document.');
+      } else {
+        toast.info(data?.summary || 'AI Agent found nothing to inject.');
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unable to run AI Agent.';
+      setError(message);
+      toast.error(message);
+    } finally {
+      aiPending.current = false;
+      setAiRunning(false);
     }
   };
 
@@ -454,6 +510,35 @@ export function DocumentEditor({ document: initial, user, onDeleted, onSessionEx
         )}
         {!readOnly && (
           <>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!editable || busy || aiRunning}
+                  aria-label="AI Agent actions"
+                >
+                  {aiRunning ? <Loader2 className="animate-spin" /> : <Sparkles />}
+                  {aiRunning ? 'Running AI…' : 'AI Agent'}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuItem
+                  onSelect={() => void runAgent('poll-synthesiser')}
+                  disabled={!editable || aiRunning}
+                >
+                  <ListChecks />
+                  Synthesise Poll from Notes
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => void runAgent('semantic-auditor')}
+                  disabled={!editable || aiRunning}
+                >
+                  <ShieldAlert />
+                  Semantic Security Audit
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button size="sm" onClick={save} disabled={!canSave}>
               {busy ? 'Saving…' : 'Save changes'}
             </Button>
