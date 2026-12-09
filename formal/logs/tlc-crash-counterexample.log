@@ -1,0 +1,252 @@
+Counterexample from: java -XX:+UseParallelGC -cp ~/tla-tools/tla2tools.jar tlc2.TLC -workers auto -config MC_Crash.cfg MarkSyncProtocol.tla
+Extracted from logs/tlc-crash.log (from the first 'Error:' line to the end).
+
+Error: Invariant QuiescentConvergence is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ pending = (c1 :> {} @@ c2 :> {} @@ "server" :> {})
+/\ persisted = {}
+/\ disconnects = 0
+/\ online = (c1 :> TRUE @@ c2 :> TRUE)
+/\ ops = (c1 :> {} @@ c2 :> {} @@ "server" :> {})
+/\ toClient = (c1 :> <<>> @@ c2 :> <<>>)
+/\ crashes = 0
+/\ toServer = (c1 :> <<>> @@ c2 :> <<>>)
+/\ clock = (c1 :> 0 @@ c2 :> 0)
+
+State 2: <Edit(c2) line 96, col 3 to line 103, col 66 of module MarkSyncProtocol>
+/\ pending = (c1 :> {} @@ c2 :> {} @@ "server" :> {})
+/\ persisted = {}
+/\ disconnects = 0
+/\ online = (c1 :> TRUE @@ c2 :> TRUE)
+/\ ops = (c1 :> {} @@ c2 :> {<<c2, 1>>} @@ "server" :> {})
+/\ toClient = (c1 :> <<>> @@ c2 :> <<>>)
+/\ crashes = 0
+/\ toServer = (c1 :> <<>> @@ c2 :> <<[type |-> "Update", ops |-> {<<c2, 1>>}]>>)
+/\ clock = (c1 :> 0 @@ c2 :> 1)
+
+State 3: <ServerReceive(c2) line 137, col 3 to line 153, col 54 of module MarkSyncProtocol>
+/\ pending = (c1 :> {} @@ c2 :> {} @@ "server" :> {})
+/\ persisted = {}
+/\ disconnects = 0
+/\ online = (c1 :> TRUE @@ c2 :> TRUE)
+/\ ops = (c1 :> {} @@ c2 :> {<<c2, 1>>} @@ "server" :> {<<c2, 1>>})
+/\ toClient = (c1 :> <<[type |-> "Update", ops |-> {<<c2, 1>>}]>> @@ c2 :> <<>>)
+/\ crashes = 0
+/\ toServer = (c1 :> <<>> @@ c2 :> <<>>)
+/\ clock = (c1 :> 0 @@ c2 :> 1)
+
+State 4: <ClientReceive(c1) line 160, col 3 to line 172, col 54 of module MarkSyncProtocol>
+/\ pending = (c1 :> {} @@ c2 :> {} @@ "server" :> {})
+/\ persisted = {}
+/\ disconnects = 0
+/\ online = (c1 :> TRUE @@ c2 :> TRUE)
+/\ ops = (c1 :> {<<c2, 1>>} @@ c2 :> {<<c2, 1>>} @@ "server" :> {<<c2, 1>>})
+/\ toClient = (c1 :> <<>> @@ c2 :> <<>>)
+/\ crashes = 0
+/\ toServer = (c1 :> <<>> @@ c2 :> <<>>)
+/\ clock = (c1 :> 0 @@ c2 :> 1)
+
+State 5: <Crash line 191, col 3 to line 198, col 48 of module MarkSyncProtocol>
+/\ pending = (c1 :> {} @@ c2 :> {} @@ "server" :> {})
+/\ persisted = {}
+/\ disconnects = 0
+/\ online = (c1 :> FALSE @@ c2 :> FALSE)
+/\ ops = (c1 :> {<<c2, 1>>} @@ c2 :> {<<c2, 1>>} @@ "server" :> {})
+/\ toClient = (c1 :> <<>> @@ c2 :> <<>>)
+/\ crashes = 1
+/\ toServer = (c1 :> <<>> @@ c2 :> <<>>)
+/\ clock = (c1 :> 0 @@ c2 :> 1)
+
+State 6: <Reconnect(c2) line 122, col 3 to line 129, col 60 of module MarkSyncProtocol>
+/\ pending = (c1 :> {} @@ c2 :> {} @@ "server" :> {})
+/\ persisted = {}
+/\ disconnects = 0
+/\ online = (c1 :> FALSE @@ c2 :> TRUE)
+/\ ops = (c1 :> {<<c2, 1>>} @@ c2 :> {<<c2, 1>>} @@ "server" :> {})
+/\ toClient = (c1 :> <<>> @@ c2 :> <<[sv |-> (c1 :> 0 @@ c2 :> 0), type |-> "Step1"]>>)
+/\ crashes = 1
+/\ toServer = (c1 :> <<>> @@ c2 :> <<[sv |-> (c1 :> 0 @@ c2 :> 1), type |-> "Step1"]>>)
+/\ clock = (c1 :> 0 @@ c2 :> 1)
+
+State 7: <Reconnect(c1) line 122, col 3 to line 129, col 60 of module MarkSyncProtocol>
+/\ pending = (c1 :> {} @@ c2 :> {} @@ "server" :> {})
+/\ persisted = {}
+/\ disconnects = 0
+/\ online = (c1 :> TRUE @@ c2 :> TRUE)
+/\ ops = (c1 :> {<<c2, 1>>} @@ c2 :> {<<c2, 1>>} @@ "server" :> {})
+/\ toClient = ( c1 :> <<[sv |-> (c1 :> 0 @@ c2 :> 0), type |-> "Step1"]>> @@
+  c2 :> <<[sv |-> (c1 :> 0 @@ c2 :> 0), type |-> "Step1"]>> )
+/\ crashes = 1
+/\ toServer = ( c1 :> <<[sv |-> (c1 :> 0 @@ c2 :> 1), type |-> "Step1"]>> @@
+  c2 :> <<[sv |-> (c1 :> 0 @@ c2 :> 1), type |-> "Step1"]>> )
+/\ clock = (c1 :> 0 @@ c2 :> 1)
+
+State 8: <ServerReceive(c1) line 137, col 3 to line 153, col 54 of module MarkSyncProtocol>
+/\ pending = (c1 :> {} @@ c2 :> {} @@ "server" :> {})
+/\ persisted = {}
+/\ disconnects = 0
+/\ online = (c1 :> TRUE @@ c2 :> TRUE)
+/\ ops = (c1 :> {<<c2, 1>>} @@ c2 :> {<<c2, 1>>} @@ "server" :> {})
+/\ toClient = ( c1 :>
+      << [sv |-> (c1 :> 0 @@ c2 :> 0), type |-> "Step1"],
+         [type |-> "Step2", ops |-> {}] >> @@
+  c2 :> <<[sv |-> (c1 :> 0 @@ c2 :> 0), type |-> "Step1"]>> )
+/\ crashes = 1
+/\ toServer = (c1 :> <<>> @@ c2 :> <<[sv |-> (c1 :> 0 @@ c2 :> 1), type |-> "Step1"]>>)
+/\ clock = (c1 :> 0 @@ c2 :> 1)
+
+State 9: <Edit(c2) line 96, col 3 to line 103, col 66 of module MarkSyncProtocol>
+/\ pending = (c1 :> {} @@ c2 :> {} @@ "server" :> {})
+/\ persisted = {}
+/\ disconnects = 0
+/\ online = (c1 :> TRUE @@ c2 :> TRUE)
+/\ ops = (c1 :> {<<c2, 1>>} @@ c2 :> {<<c2, 1>>, <<c2, 2>>} @@ "server" :> {})
+/\ toClient = ( c1 :>
+      << [sv |-> (c1 :> 0 @@ c2 :> 0), type |-> "Step1"],
+         [type |-> "Step2", ops |-> {}] >> @@
+  c2 :> <<[sv |-> (c1 :> 0 @@ c2 :> 0), type |-> "Step1"]>> )
+/\ crashes = 1
+/\ toServer = ( c1 :> <<>> @@
+  c2 :>
+      << [sv |-> (c1 :> 0 @@ c2 :> 1), type |-> "Step1"],
+         [type |-> "Update", ops |-> {<<c2, 2>>}] >> )
+/\ clock = (c1 :> 0 @@ c2 :> 2)
+
+State 10: <ClientReceive(c1) line 160, col 3 to line 172, col 54 of module MarkSyncProtocol>
+/\ pending = (c1 :> {} @@ c2 :> {} @@ "server" :> {})
+/\ persisted = {}
+/\ disconnects = 0
+/\ online = (c1 :> TRUE @@ c2 :> TRUE)
+/\ ops = (c1 :> {<<c2, 1>>} @@ c2 :> {<<c2, 1>>, <<c2, 2>>} @@ "server" :> {})
+/\ toClient = ( c1 :> <<[type |-> "Step2", ops |-> {}]>> @@
+  c2 :> <<[sv |-> (c1 :> 0 @@ c2 :> 0), type |-> "Step1"]>> )
+/\ crashes = 1
+/\ toServer = ( c1 :> <<[type |-> "Step2", ops |-> {<<c2, 1>>}]>> @@
+  c2 :>
+      << [sv |-> (c1 :> 0 @@ c2 :> 1), type |-> "Step1"],
+         [type |-> "Update", ops |-> {<<c2, 2>>}] >> )
+/\ clock = (c1 :> 0 @@ c2 :> 2)
+
+State 11: <ClientReceive(c1) line 160, col 3 to line 172, col 54 of module MarkSyncProtocol>
+/\ pending = (c1 :> {} @@ c2 :> {} @@ "server" :> {})
+/\ persisted = {}
+/\ disconnects = 0
+/\ online = (c1 :> TRUE @@ c2 :> TRUE)
+/\ ops = (c1 :> {<<c2, 1>>} @@ c2 :> {<<c2, 1>>, <<c2, 2>>} @@ "server" :> {})
+/\ toClient = (c1 :> <<>> @@ c2 :> <<[sv |-> (c1 :> 0 @@ c2 :> 0), type |-> "Step1"]>>)
+/\ crashes = 1
+/\ toServer = ( c1 :> <<[type |-> "Step2", ops |-> {<<c2, 1>>}]>> @@
+  c2 :>
+      << [sv |-> (c1 :> 0 @@ c2 :> 1), type |-> "Step1"],
+         [type |-> "Update", ops |-> {<<c2, 2>>}] >> )
+/\ clock = (c1 :> 0 @@ c2 :> 2)
+
+State 12: <ServerReceive(c2) line 137, col 3 to line 153, col 54 of module MarkSyncProtocol>
+/\ pending = (c1 :> {} @@ c2 :> {} @@ "server" :> {})
+/\ persisted = {}
+/\ disconnects = 0
+/\ online = (c1 :> TRUE @@ c2 :> TRUE)
+/\ ops = (c1 :> {<<c2, 1>>} @@ c2 :> {<<c2, 1>>, <<c2, 2>>} @@ "server" :> {})
+/\ toClient = ( c1 :> <<>> @@
+  c2 :>
+      << [sv |-> (c1 :> 0 @@ c2 :> 0), type |-> "Step1"],
+         [type |-> "Step2", ops |-> {}] >> )
+/\ crashes = 1
+/\ toServer = ( c1 :> <<[type |-> "Step2", ops |-> {<<c2, 1>>}]>> @@
+  c2 :> <<[type |-> "Update", ops |-> {<<c2, 2>>}]>> )
+/\ clock = (c1 :> 0 @@ c2 :> 2)
+
+State 13: <ServerReceive(c2) line 137, col 3 to line 153, col 54 of module MarkSyncProtocol>
+/\ pending = (c1 :> {} @@ c2 :> {} @@ "server" :> {<<c2, 2>>})
+/\ persisted = {}
+/\ disconnects = 0
+/\ online = (c1 :> TRUE @@ c2 :> TRUE)
+/\ ops = (c1 :> {<<c2, 1>>} @@ c2 :> {<<c2, 1>>, <<c2, 2>>} @@ "server" :> {})
+/\ toClient = ( c1 :> <<>> @@
+  c2 :>
+      << [sv |-> (c1 :> 0 @@ c2 :> 0), type |-> "Step1"],
+         [type |-> "Step2", ops |-> {}] >> )
+/\ crashes = 1
+/\ toServer = (c1 :> <<[type |-> "Step2", ops |-> {<<c2, 1>>}]>> @@ c2 :> <<>>)
+/\ clock = (c1 :> 0 @@ c2 :> 2)
+
+State 14: <ServerReceive(c1) line 137, col 3 to line 153, col 54 of module MarkSyncProtocol>
+/\ pending = (c1 :> {} @@ c2 :> {} @@ "server" :> {})
+/\ persisted = {}
+/\ disconnects = 0
+/\ online = (c1 :> TRUE @@ c2 :> TRUE)
+/\ ops = ( c1 :> {<<c2, 1>>} @@
+  c2 :> {<<c2, 1>>, <<c2, 2>>} @@
+  "server" :> {<<c2, 1>>, <<c2, 2>>} )
+/\ toClient = ( c1 :> <<>> @@
+  c2 :>
+      << [sv |-> (c1 :> 0 @@ c2 :> 0), type |-> "Step1"],
+         [type |-> "Step2", ops |-> {}],
+         [type |-> "Update", ops |-> {<<c2, 1>>, <<c2, 2>>}] >> )
+/\ crashes = 1
+/\ toServer = (c1 :> <<>> @@ c2 :> <<>>)
+/\ clock = (c1 :> 0 @@ c2 :> 2)
+
+State 15: <ClientReceive(c2) line 160, col 3 to line 172, col 54 of module MarkSyncProtocol>
+/\ pending = (c1 :> {} @@ c2 :> {} @@ "server" :> {})
+/\ persisted = {}
+/\ disconnects = 0
+/\ online = (c1 :> TRUE @@ c2 :> TRUE)
+/\ ops = ( c1 :> {<<c2, 1>>} @@
+  c2 :> {<<c2, 1>>, <<c2, 2>>} @@
+  "server" :> {<<c2, 1>>, <<c2, 2>>} )
+/\ toClient = ( c1 :> <<>> @@
+  c2 :>
+      << [type |-> "Step2", ops |-> {}],
+         [type |-> "Update", ops |-> {<<c2, 1>>, <<c2, 2>>}] >> )
+/\ crashes = 1
+/\ toServer = (c1 :> <<>> @@ c2 :> <<[type |-> "Step2", ops |-> {<<c2, 1>>, <<c2, 2>>}]>>)
+/\ clock = (c1 :> 0 @@ c2 :> 2)
+
+State 16: <ServerReceive(c2) line 137, col 3 to line 153, col 54 of module MarkSyncProtocol>
+/\ pending = (c1 :> {} @@ c2 :> {} @@ "server" :> {})
+/\ persisted = {}
+/\ disconnects = 0
+/\ online = (c1 :> TRUE @@ c2 :> TRUE)
+/\ ops = ( c1 :> {<<c2, 1>>} @@
+  c2 :> {<<c2, 1>>, <<c2, 2>>} @@
+  "server" :> {<<c2, 1>>, <<c2, 2>>} )
+/\ toClient = ( c1 :> <<>> @@
+  c2 :>
+      << [type |-> "Step2", ops |-> {}],
+         [type |-> "Update", ops |-> {<<c2, 1>>, <<c2, 2>>}] >> )
+/\ crashes = 1
+/\ toServer = (c1 :> <<>> @@ c2 :> <<>>)
+/\ clock = (c1 :> 0 @@ c2 :> 2)
+
+State 17: <ClientReceive(c2) line 160, col 3 to line 172, col 54 of module MarkSyncProtocol>
+/\ pending = (c1 :> {} @@ c2 :> {} @@ "server" :> {})
+/\ persisted = {}
+/\ disconnects = 0
+/\ online = (c1 :> TRUE @@ c2 :> TRUE)
+/\ ops = ( c1 :> {<<c2, 1>>} @@
+  c2 :> {<<c2, 1>>, <<c2, 2>>} @@
+  "server" :> {<<c2, 1>>, <<c2, 2>>} )
+/\ toClient = (c1 :> <<>> @@ c2 :> <<[type |-> "Update", ops |-> {<<c2, 1>>, <<c2, 2>>}]>>)
+/\ crashes = 1
+/\ toServer = (c1 :> <<>> @@ c2 :> <<>>)
+/\ clock = (c1 :> 0 @@ c2 :> 2)
+
+State 18: <ClientReceive(c2) line 160, col 3 to line 172, col 54 of module MarkSyncProtocol>
+/\ pending = (c1 :> {} @@ c2 :> {} @@ "server" :> {})
+/\ persisted = {}
+/\ disconnects = 0
+/\ online = (c1 :> TRUE @@ c2 :> TRUE)
+/\ ops = ( c1 :> {<<c2, 1>>} @@
+  c2 :> {<<c2, 1>>, <<c2, 2>>} @@
+  "server" :> {<<c2, 1>>, <<c2, 2>>} )
+/\ toClient = (c1 :> <<>> @@ c2 :> <<>>)
+/\ crashes = 1
+/\ toServer = (c1 :> <<>> @@ c2 :> <<>>)
+/\ clock = (c1 :> 0 @@ c2 :> 2)
+
+785052 states generated, 237230 distinct states found, 47031 states left on queue.
+The depth of the complete state graph search is 20.
+Finished in 03s at (2026-12-08 15:27:28)
+Trace exploration spec path: ./MarkSyncProtocol_TTrace_1796743645.tla
