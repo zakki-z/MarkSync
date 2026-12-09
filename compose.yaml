@@ -106,6 +106,8 @@ services:
       DOCUMENT_SERVICE_URL: http://document:8082
       WORKSPACE_SERVICE_URL: http://workspace:8083
       COLLABORATION_SERVICE_URL: http://collaboration:3001
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
     volumes:
       - ./frontend:/app
       - frontend_node_modules:/app/node_modules
