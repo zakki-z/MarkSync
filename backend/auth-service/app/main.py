@@ -7,12 +7,13 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import (
+    DUMMY_PASSWORD_HASH,
     create_access_token,
     decode_access_token,
     get_password_hash,
@@ -76,10 +77,20 @@ class UserSignupRequest(BaseModel):
         pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$",
     )
 
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, email: str) -> str:
+        return email.lower()
+
 
 class UserLoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, email: str) -> str:
+        return email.lower()
 
 
 class UserResponse(BaseModel):
@@ -154,7 +165,9 @@ def login(
 ) -> TokenResponse:
     """Authenticate stored credentials and issue a bearer token."""
     user = db.query(User).filter(User.email == user_in.email).first()
-    if not user or not verify_password(user_in.password, user.hashed_password):
+    # Hash against a dummy when the email is unknown, so timing does not reveal accounts.
+    hashed_password = user.hashed_password if user else DUMMY_PASSWORD_HASH
+    if not verify_password(user_in.password, hashed_password) or not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",

@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 from collections.abc import Generator
@@ -5,6 +6,8 @@ from collections.abc import Generator
 from sqlalchemy import String, create_engine, inspect, select, text
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
+
+logger = logging.getLogger(__name__)
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 database_url: str | URL
@@ -75,6 +78,12 @@ def derive_username(email: str, taken: set[str]) -> str:
 
 
 def upgrade_schema() -> None:
+    """Bring an existing database up to the current schema; safe to run on every start."""
+    _add_usernames()
+    _normalize_emails()
+
+
+def _add_usernames() -> None:
     """Add and backfill users.username on databases created before usernames existed.
 
     create_all only creates missing tables, so an existing users table needs this one-off,
@@ -96,5 +105,36 @@ def upgrade_schema() -> None:
         connection.execute(
             text(
                 "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_username ON users (username)"
+            )
+        )
+
+
+def _normalize_emails() -> None:
+    """Store emails in lowercase and make them unique regardless of case.
+
+    Signup and login lowercase emails, so a mixed-case row could no longer sign in, and two rows
+    differing only by case would make lookups ambiguous. If such duplicates exist they must be
+    merged by hand: nothing is changed and an error is logged (without the addresses).
+    """
+    with engine.begin() as connection:
+        duplicates = connection.execute(
+            text(
+                "SELECT lower(email) FROM users GROUP BY lower(email) HAVING count(*) > 1"
+            )
+        ).all()
+        if duplicates:
+            logger.error(
+                "%d email addresses are registered more than once with different case; "
+                "merge those accounts, then restart to enforce case-insensitive emails.",
+                len(duplicates),
+            )
+            return
+        connection.execute(
+            text("UPDATE users SET email = lower(email) WHERE email <> lower(email)")
+        )
+        connection.execute(
+            text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ux_users_email_lower "
+                "ON users (lower(email))"
             )
         )

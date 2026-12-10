@@ -19,6 +19,8 @@ ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
 password_hash = PasswordHash.recommended()
+# Verified when a login names an unknown email, so both failures take the same time.
+DUMMY_PASSWORD_HASH = password_hash.hash("marksync-timing-equaliser")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 
