@@ -74,7 +74,18 @@ docker compose exec mongo mongosh --quiet --eval 'db.getSiblingDB("admin").creat
 docker compose up -d
 ```
 
-Nginx adds security headers (`nosniff`, no framing, a strict referrer policy) and hides server versions. HTTPS is not terminated here: behind a TLS proxy, set `COOKIE_SECURE=true`.
+Nginx adds security headers (`nosniff`, no framing, a strict referrer policy) and hides server versions. Nginx itself does not terminate HTTPS; in production Caddy does (see below).
+
+### Production
+
+`compose.prod.yaml` is layered over `compose.yaml` for a single server. Caddy listens on ports 80 and 443, gets and renews the certificate for `DOMAIN` and redirects HTTP to HTTPS; Nginx is no longer published. Cookies are `Secure` and only `https://DOMAIN` is an allowed origin (`APP_ORIGINS`, `PORT` and `COOKIE_SECURE` from `.env` are ignored). Set the three secrets plus `DOMAIN`, `REGISTRY` and `IMAGE_TAG` in `.env`, then:
+
+```sh
+docker compose -f compose.yaml -f compose.prod.yaml build
+docker compose -f compose.yaml -f compose.prod.yaml up -d --no-build --wait
+```
+
+On a server that pulls images from the registry, run `pull` instead of `build`. `DOMAIN` must already resolve to the server and ports 80 and 443 must be reachable, otherwise no certificate is issued. With `DOMAIN=localhost` Caddy uses a local, untrusted certificate, which is enough to try the setup on your machine. The `caddy_data` volume holds the certificates; keep it between deployments.
 
 Secrets and local environment files must not be committed. Use the same generated secrets across restarts. Changing the database password in `.env` does not change an already-created PostgreSQL role.
 

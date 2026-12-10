@@ -1,0 +1,5 @@
+# DOMAIN comes from .env. With DOMAIN=localhost, Caddy issues its own local certificate for testing.
+{$DOMAIN} {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy nginx:80
+}
