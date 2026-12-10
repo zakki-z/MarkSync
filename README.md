@@ -87,6 +87,8 @@ docker compose -f compose.yaml -f compose.prod.yaml up -d --no-build --wait
 
 On a server that pulls images from the registry, run `pull` instead of `build`. `DOMAIN` must already resolve to the server and ports 80 and 443 must be reachable, otherwise no certificate is issued. With `DOMAIN=localhost` Caddy uses a local, untrusted certificate, which is enough to try the setup on your machine. The `caddy_data` volume holds the certificates; keep it between deployments.
 
+The AWS server, registry, secrets and deploy role are created with Terraform; see [infra/terraform/README.md](infra/terraform/README.md).
+
 Secrets and local environment files must not be committed. Use the same generated secrets across restarts. Changing the database password in `.env` does not change an already-created PostgreSQL role.
 
 ### Workspace documents and visibility

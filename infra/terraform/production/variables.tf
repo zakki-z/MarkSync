@@ -1,0 +1,74 @@
+variable "region" {
+  description = "AWS region for every resource."
+  type        = string
+  default     = "eu-west-2"
+}
+
+variable "instance_type" {
+  description = "EC2 size. The stack uses about 2 GB of memory, mostly the two Java services."
+  type        = string
+  default     = "t3.medium"
+}
+
+variable "root_volume_gb" {
+  description = "Root disk: operating system, Docker and its images."
+  type        = number
+  default     = 30
+}
+
+variable "data_volume_gb" {
+  description = "Separate disk for the PostgreSQL, MongoDB and Caddy volumes; snapshotted daily."
+  type        = number
+  default     = 20
+}
+
+variable "snapshot_retention_days" {
+  description = "How many daily snapshots of the data disk to keep."
+  type        = number
+  default     = 7
+}
+
+variable "protect_instance" {
+  description = "Block accidental termination of the server. Set false before `terraform destroy`."
+  type        = bool
+  default     = true
+}
+
+variable "github_repository" {
+  description = "owner/name of the repository whose `production` environment may deploy."
+  type        = string
+  default     = "zakki-z/MarkSync"
+}
+
+variable "github_environment" {
+  description = "GitHub Actions environment allowed to assume the deploy role."
+  type        = string
+  default     = "production"
+}
+
+variable "create_github_oidc_provider" {
+  description = "Create the account's GitHub OIDC provider. Set false if the account already has one."
+  type        = bool
+  default     = true
+}
+
+variable "secrets_version" {
+  description = <<-EOT
+    Bump to write newly generated JWT and database passwords to Parameter Store. Only the JWT key
+    can be rotated this way: the databases keep the password they were created with.
+  EOT
+  type        = number
+  default     = 1
+}
+
+variable "monthly_budget_usd" {
+  description = "Monthly cost budget; alerts at 80% actual and 100% forecast."
+  type        = number
+  default     = 60
+}
+
+variable "budget_alert_email" {
+  description = "Where budget alerts go. Leave null to skip the budget."
+  type        = string
+  default     = null
+}

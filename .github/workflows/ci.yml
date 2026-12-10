@@ -129,6 +129,31 @@ jobs:
       - name: Build and test
         run: ./mvnw -B verify
 
+  terraform:
+    name: Terraform (AWS infrastructure)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.14.9
+
+      - name: Check formatting
+        run: terraform fmt -check -recursive
+
+      # No AWS credentials: the backend is skipped and the plan tests use mocked providers.
+      - name: Validate bootstrap
+        working-directory: infra/terraform/bootstrap
+        run: terraform init -backend=false -input=false && terraform validate
+
+      - name: Validate and test production
+        working-directory: infra/terraform/production
+        run: terraform init -backend=false -input=false && terraform validate && terraform test
+
   walking-skeleton:
     name: Walking skeleton (Compose and Playwright)
     runs-on: ubuntu-24.04

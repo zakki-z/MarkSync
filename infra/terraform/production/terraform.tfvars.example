@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars (ignored by Git) and adjust. Every value has a default except these optional ones.
+
+# budget_alert_email = "you@example.com"
+# monthly_budget_usd = 60
+
+# Set false if this AWS account already has a GitHub OIDC provider.
+# create_github_oidc_provider = true
