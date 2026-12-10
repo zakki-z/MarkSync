@@ -3,11 +3,13 @@ package com.example.document.workspace;
 import com.example.document.exception.WorkspaceServiceUnavailableException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -20,7 +22,11 @@ public class HttpWorkspaceClient implements WorkspaceClient {
     private final ServiceTokenIssuer tokens;
 
     public HttpWorkspaceClient(@Value("${workspace.service.url}") String baseUrl, ServiceTokenIssuer tokens) {
-        this.http = RestClient.builder().baseUrl(baseUrl).build();
+        // Without timeouts a slow workspace service would hold request threads indefinitely.
+        SimpleClientHttpRequestFactory requests = new SimpleClientHttpRequestFactory();
+        requests.setConnectTimeout(Duration.ofSeconds(2));
+        requests.setReadTimeout(Duration.ofSeconds(5));
+        this.http = RestClient.builder().baseUrl(baseUrl).requestFactory(requests).build();
         this.tokens = tokens;
     }
 
