@@ -1,0 +1,60 @@
+# Production settings for the single server. Used with the base file only, never the development override:
+#   docker compose -f compose.yaml -f compose.prod.yaml build
+#   docker compose -f compose.yaml -f compose.prod.yaml up -d --no-build --wait
+# Needs DOMAIN, REGISTRY and IMAGE_TAG next to the secrets in .env (see .env.example).
+services:
+  auth:
+    image: ${REGISTRY:?Set REGISTRY}/marksync-auth:${IMAGE_TAG:?Set IMAGE_TAG}
+    environment:
+      CORS_ORIGINS: https://${DOMAIN:?Set DOMAIN}
+
+  document:
+    image: ${REGISTRY:?Set REGISTRY}/marksync-document:${IMAGE_TAG:?Set IMAGE_TAG}
+
+  workspace:
+    image: ${REGISTRY:?Set REGISTRY}/marksync-workspace:${IMAGE_TAG:?Set IMAGE_TAG}
+
+  collaboration:
+    image: ${REGISTRY:?Set REGISTRY}/marksync-collaboration:${IMAGE_TAG:?Set IMAGE_TAG}
+    environment:
+      APP_ORIGINS: https://${DOMAIN:?Set DOMAIN}
+
+  frontend:
+    image: ${REGISTRY:?Set REGISTRY}/marksync-frontend:${IMAGE_TAG:?Set IMAGE_TAG}
+    environment:
+      APP_ORIGINS: https://${DOMAIN:?Set DOMAIN}
+      COOKIE_SECURE: "true"
+
+  nginx:
+    image: ${REGISTRY:?Set REGISTRY}/marksync-nginx:${IMAGE_TAG:?Set IMAGE_TAG}
+    # Only Caddy is reachable from outside.
+    ports: !reset []
+    volumes:
+      - ./infra/nginx/prod/real-ip.conf:/etc/nginx/conf.d/00-real-ip.conf:ro
+
+  # Terminates HTTPS: gets and renews the certificate for DOMAIN and redirects HTTP to it.
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates and the ACME account; losing them forces new certificates, which are rate limited.
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      nginx:
+        condition: service_healthy
+    healthcheck:
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

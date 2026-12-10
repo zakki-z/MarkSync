@@ -1,3 +1,11 @@
+# Shared timing for the HTTP health checks; `docker compose up --wait` relies on them.
+x-healthcheck: &healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 5
+  start_period: 120s
+  start_interval: 2s
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -14,6 +22,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
 
   mongo:
     image: mongo:7
@@ -27,6 +36,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
 
   auth:
     build:
@@ -42,6 +52,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
     restart: unless-stopped
 
   document:
@@ -60,8 +73,11 @@ services:
         condition: service_healthy
       workspace:
         condition: service_started
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8082/actuator/health"]
     # The workspace backfill migration needs the workspace service; retry until it is up.
-    restart: on-failure
+    restart: unless-stopped
 
   workspace:
     build:
@@ -78,6 +94,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8083/actuator/health"]
     restart: unless-stopped
 
   collaboration:
@@ -95,6 +114,9 @@ services:
     depends_on:
       mongo:
         condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:3001/health'); process.exit(r.ok ? 0 : 1)"]
     restart: unless-stopped
 
   frontend:
@@ -115,6 +137,9 @@ services:
       - document
       - workspace
       - collaboration
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/auth').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
     restart: unless-stopped
 
   nginx:
@@ -127,6 +152,9 @@ services:
     depends_on:
       - frontend
       - collaboration
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1/healthz"]
     restart: unless-stopped
 
 volumes:
