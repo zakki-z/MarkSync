@@ -338,3 +338,71 @@ def test_existing_users_get_a_unique_username_when_the_schema_is_upgraded() -> N
             conn.execute(text("SELECT username FROM users ORDER BY id")).scalars().all()
         )
     assert rows == ["sam", "sam-2", "000"]
+
+
+def test_emails_are_case_insensitive() -> None:
+    """One account per address whatever its case, and the address logs in in any case."""
+    res = client.post(
+        "/auth/signup",
+        json={"email": "Victim@Corp.com", "password": "password123"},
+    )
+    assert res.status_code == 201
+    assert res.json()["email"] == "victim@corp.com"
+
+    twin = client.post(
+        "/auth/signup",
+        json={"email": "VICTIM@corp.com", "password": "password123"},
+    )
+    assert twin.status_code == 400
+
+    login = client.post(
+        "/auth/login",
+        json={"email": "vIcTiM@corp.COM", "password": "password123"},
+    )
+    assert login.status_code == 200
+
+
+def test_existing_emails_are_lowercased_and_made_unique_on_upgrade() -> None:
+    from sqlalchemy import exc, text
+    from sqlalchemy.engine import Engine
+
+    from app import database
+
+    def legacy_with(emails: list[str]) -> Engine:
+        legacy = create_engine("sqlite:///:memory:", poolclass=StaticPool)
+        with legacy.begin() as conn:
+            conn.execute(
+                text(
+                    "CREATE TABLE users (id INTEGER PRIMARY KEY, email VARCHAR NOT NULL, "
+                    "username VARCHAR(32), hashed_password VARCHAR NOT NULL, "
+                    "role VARCHAR NOT NULL)"
+                )
+            )
+            for user_id, email in enumerate(emails, start=1):
+                conn.execute(
+                    text("INSERT INTO users VALUES (:i, :e, :u, 'x', 'user')"),
+                    {"i": user_id, "e": email, "u": f"user{user_id}"},
+                )
+        original = database.engine
+        database.engine = legacy
+        try:
+            database.upgrade_schema()
+            database.upgrade_schema()  # idempotent
+        finally:
+            database.engine = original
+        return legacy
+
+    clean = legacy_with(["Ann@A.com", "bob@b.com"])
+    with clean.begin() as conn:
+        emails = conn.execute(text("SELECT email FROM users ORDER BY id")).scalars()
+        assert list(emails) == ["ann@a.com", "bob@b.com"]
+        with pytest.raises(exc.IntegrityError):
+            conn.execute(
+                text("INSERT INTO users VALUES (3, 'ANN@a.com', 'ann2', 'x', 'user')")
+            )
+
+    # Case-only duplicates are left alone for a person to merge.
+    clashing = legacy_with(["Sam@a.com", "sam@a.com"])
+    with clashing.connect() as conn:
+        emails = conn.execute(text("SELECT email FROM users ORDER BY id")).scalars()
+        assert list(emails) == ["Sam@a.com", "sam@a.com"]

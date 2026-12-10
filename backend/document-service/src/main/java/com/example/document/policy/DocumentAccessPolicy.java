@@ -14,4 +14,7 @@ public interface DocumentAccessPolicy {
     boolean canListIn(String userId, Long workspaceId);
 
     boolean canCreateIn(String userId, Long workspaceId);
+
+    /** Deleting every document of a workspace is part of deleting the workspace itself. */
+    boolean canDeleteAllIn(String userId, Long workspaceId);
 }

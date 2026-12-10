@@ -321,6 +321,7 @@ export function DocumentEditor({ document: initial, user, onDeleted, onSessionEx
         credentials: 'same-origin',
         body: JSON.stringify({
           mode: agentMode,
+          documentId: saved.id,
           title: draft.title || saved.title,
           markdown,
         }),

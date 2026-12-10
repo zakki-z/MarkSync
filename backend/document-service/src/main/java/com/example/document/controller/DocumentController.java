@@ -39,6 +39,13 @@ public class DocumentController {
         return ResponseEntity.ok(service.getAll(workspaceId, jwt.getSubject()));
     }
 
+    /** Called by the workspace service when a workspace is deleted; only its owners may do this. */
+    @DeleteMapping("/workspaces/{workspaceId}/documents")
+    public ResponseEntity<Void> deleteAllIn(@PathVariable Long workspaceId, @AuthenticationPrincipal Jwt jwt) {
+        service.deleteAllIn(workspaceId, jwt.getSubject());
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/documents/{id}")
     public ResponseEntity<DocumentDTO> getById(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
         // The read endpoint is public, so the caller may be anonymous (no JWT).

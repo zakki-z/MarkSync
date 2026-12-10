@@ -156,6 +156,9 @@ jobs:
         run: |
           echo "JWT_SECRET_KEY=$(openssl rand -hex 32)" >> .env
           echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> .env
+          echo "MONGO_PASSWORD=$(openssl rand -hex 24)" >> .env
+          # The readiness checks retry sign-up and login every second while services start.
+          echo "AUTH_RATE_LIMIT=600r/m" >> .env
 
       - name: Start Docker Compose
         run: docker compose up --build -d

@@ -9,7 +9,8 @@ import {
   validateAuditPayload,
   validatePollPayload,
 } from '@/src/ai/agent';
-import { authenticate } from '@/src/server/documentsProxy';
+import { authenticate, isPositiveId } from '@/src/server/documentsProxy';
+import { documentBase, fetchUpstream, serviceUnavailable } from '@/src/server/upstream';
 
 const MAX_MARKDOWN_LENGTH = 50_000;
 const GEMINI_TIMEOUT_MS = 25_000;
@@ -64,13 +65,40 @@ export async function POST(request: Request): Promise<Response> {
     return NextResponse.json({ detail: 'Invalid JSON request body.' }, { status: 400 });
   }
 
-  const payload = body as { mode?: unknown; markdown?: unknown; title?: unknown };
+  const payload = body as {
+    mode?: unknown;
+    documentId?: unknown;
+    markdown?: unknown;
+    title?: unknown;
+  };
   if (!isAgentMode(payload.mode)) {
     return NextResponse.json(
       { detail: 'Unsupported agent mode. Use "poll-synthesiser" or "semantic-auditor".' },
       { status: 400 },
     );
   }
+  // The agent writes into a document, so only someone who may edit that document can run it.
+  const documentId = String(payload.documentId ?? '');
+  if (!isPositiveId(documentId)) {
+    return NextResponse.json({ detail: 'A valid documentId is required.' }, { status: 400 });
+  }
+  try {
+    const document = await fetchUpstream(`${documentBase}/api/documents/${documentId}`, {
+      headers: { Authorization: auth.authorization },
+    });
+    const canEdit =
+      document.ok && ((await document.json()) as { canEdit?: unknown }).canEdit === true;
+    if (document.status >= 500) return serviceUnavailable('Document Service');
+    if (!canEdit) {
+      return NextResponse.json(
+        { detail: 'You can only run the AI Agent on documents you can edit.' },
+        { status: 403 },
+      );
+    }
+  } catch {
+    return serviceUnavailable('Document Service');
+  }
+
   if (typeof payload.markdown !== 'string' || !payload.markdown.trim()) {
     return NextResponse.json(
       { detail: 'Document content cannot be empty when invoking the AI Agent.' },

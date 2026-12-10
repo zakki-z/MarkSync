@@ -1,5 +1,6 @@
 package com.example.workspace.service;
 
+import com.example.workspace.document.DocumentClient;
 import com.example.workspace.dto.CreateWorkspaceRequest;
 import com.example.workspace.dto.MembershipResponse;
 import com.example.workspace.dto.UpdateWorkspaceRequest;
@@ -23,10 +24,13 @@ import java.util.List;
 public class WorkspaceService {
     private final WorkspaceRepository workspaces;
     private final WorkspaceMemberRepository members;
+    private final DocumentClient documents;
 
-    public WorkspaceService(WorkspaceRepository workspaces, WorkspaceMemberRepository members) {
+    public WorkspaceService(WorkspaceRepository workspaces, WorkspaceMemberRepository members,
+                            DocumentClient documents) {
         this.workspaces = workspaces;
         this.members = members;
+        this.documents = documents;
     }
 
     @Transactional
@@ -73,7 +77,11 @@ public class WorkspaceService {
 
     @Transactional
     public void delete(Long id, String userId) {
-        workspaces.delete(findOwned(id, userId));
+        Workspace workspace = findOwned(id, userId);
+        // Documents live in another service and database. They go first: if that fails the
+        // workspace stays and the owner can retry, so no document outlives its workspace.
+        documents.deleteAllIn(id, userId);
+        workspaces.delete(workspace);
     }
 
     private Workspace findVisible(Long id, String userId) {

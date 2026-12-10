@@ -1,11 +1,13 @@
 package com.example.workspace.directory;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -22,7 +24,11 @@ public class HttpUserDirectoryClient implements UserDirectoryClient {
     private final ServiceTokenIssuer tokens;
 
     public HttpUserDirectoryClient(@Value("${auth.service.url}") String baseUrl, ServiceTokenIssuer tokens) {
-        this.http = RestClient.builder().baseUrl(baseUrl).build();
+        // Without timeouts a slow auth service would hold request threads indefinitely.
+        SimpleClientHttpRequestFactory requests = new SimpleClientHttpRequestFactory();
+        requests.setConnectTimeout(Duration.ofSeconds(2));
+        requests.setReadTimeout(Duration.ofSeconds(5));
+        this.http = RestClient.builder().baseUrl(baseUrl).requestFactory(requests).build();
         this.tokens = tokens;
     }
 
