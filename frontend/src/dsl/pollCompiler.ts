@@ -49,6 +49,9 @@ const CODE_COLON = 58; // ':'
 const CODE_QUOTE = 34; // '"'
 const CODE_BACKSLASH = 92; // '\\'
 const CODE_SPACE = 32; // ' '
+const CODE_DASH = 45; // '-'
+const CODE_ASTERISK = 42; // '*'
+const CODE_PLUS = 43; // '+'
 const CODE_VIRTUAL_SPACE = -1; // micromark virtualSpace
 const CODE_TAB = -2; // micromark horizontalTab
 const CODE_CRLF = -3; // micromark carriageReturnLineFeed
@@ -116,6 +119,41 @@ const closingFenceConstruct: Construct = {
         return ok(code);
       }
       return nok(code);
+    };
+
+    return start;
+  },
+};
+
+/** `-`, `*` or `+` followed by at least one space: the list marker in front of a poll option. */
+const optionMarkerConstruct: Construct = {
+  name: 'pollOptionMarker',
+  partial: true,
+  tokenize(effects, ok, nok) {
+    const start: State = (code) => {
+      if (code !== CODE_DASH && code !== CODE_ASTERISK && code !== CODE_PLUS) {
+        return nok(code);
+      }
+      effects.enter('pollOptionPrefix');
+      effects.consume(code);
+      return requiredSpace;
+    };
+
+    const requiredSpace: State = (code) => {
+      if (!isHorizontalSpace(code)) {
+        return nok(code);
+      }
+      effects.consume(code);
+      return moreSpaces;
+    };
+
+    const moreSpaces: State = (code) => {
+      if (isHorizontalSpace(code)) {
+        effects.consume(code);
+        return moreSpaces;
+      }
+      effects.exit('pollOptionPrefix');
+      return ok(code);
     };
 
     return start;
@@ -269,7 +307,7 @@ const pollBlockConstruct: Construct = {
         effects.consume(code);
         return consumeOptionPrefix;
       }
-      return optionContentStart(code);
+      return optionStart(code);
     };
 
     const consumeOptionPrefix: State = (code) => {
@@ -278,8 +316,12 @@ const pollBlockConstruct: Construct = {
         return consumeOptionPrefix;
       }
       effects.exit('pollOptionPrefix');
-      return optionContentStart(code);
+      return optionStart(code);
     };
+
+    // A list marker (`- Go`) is syntax, not part of the option; lines without one still parse.
+    const optionStart: State = (code) =>
+      effects.attempt(optionMarkerConstruct, optionContentStart, optionContentStart)(code);
 
     const optionContentStart: State = (code) => {
       if (code === null) {

@@ -6,6 +6,7 @@ import { DocumentCollaboration } from '../src/collab/DocumentCollaboration';
 import { PollContext, type PollEnvironment } from '../src/components/document/PollContext';
 import { PollWidget } from '../src/components/document/PollWidget';
 import { MarkdownPreview } from '../src/MarkdownPreview';
+import { compileMarkdownToAst, extractPollsFromAst } from '../src/dsl/pollCompiler';
 
 // Task 4 Part 2: our renderer, the vote() function and the poll widget.
 // These run without a browser: React is rendered to an HTML string.
@@ -40,6 +41,13 @@ test.describe('renderer', () => {
     expect(html).toContain('data-testid="poll-block"');
     expect(html).toContain('What should our backend be?');
     expect(html.match(/<button/g)).toHaveLength(3);
+  });
+
+  test('the "- " list marker is not part of the option', () => {
+    const [poll] = extractPollsFromAst(compileMarkdownToAst(POLL));
+    expect(poll?.options).toEqual(OPTIONS);
+    const [bare] = extractPollsFromAst(compileMarkdownToAst(':::poll "Q?"\nA\n* B\n+ C\n-D\n:::'));
+    expect(bare?.options).toEqual(['A', 'B', 'C', '-D']);
   });
 
   test('normal Markdown still renders around the poll', () => {

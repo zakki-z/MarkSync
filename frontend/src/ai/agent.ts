@@ -251,7 +251,11 @@ export function validateAuditPayload(raw: unknown): SemanticAuditResult {
 /** Formats a validated poll payload into exact MarkSync Task 4 poll DSL syntax. */
 export function formatPollBlock(result: PollSynthesisResult): string | null {
   if (!result.found || !result.question || result.options.length < 2) return null;
-  return [`::: poll "${result.question}"`, ...result.options, ':::'].join('\n');
+  return [
+    `:::poll "${result.question}"`,
+    ...result.options.map((option) => `- ${option}`),
+    ':::',
+  ].join('\n');
 }
 
 /** Formats validated semantic audit findings into safe Markdown warning callouts. */
