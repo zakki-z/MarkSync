@@ -7,6 +7,7 @@ import {
   validateAuditPayload,
   validatePollPayload,
 } from '../src/ai/agent';
+import { compileMarkdownToAst, extractPollsFromAst } from '../src/dsl/pollCompiler';
 
 test.describe('Task 5 AI Agent structured validation and CRDT injection', () => {
   test('validates poll output, sanitises DSL characters, and formats Task 4 syntax', () => {
@@ -21,9 +22,14 @@ test.describe('Task 5 AI Agent structured validation and CRDT injection', () => 
     expect(validated.question).toBe("Which 'database' should we adopt? Next line");
     expect(validated.options).toEqual(['PostgreSQL', 'MongoDB', 'Redis']);
 
-    expect(formatPollBlock(validated)).toBe(
-      '::: poll "Which \'database\' should we adopt? Next line"\nPostgreSQL\nMongoDB\nRedis\n:::',
+    const block = formatPollBlock(validated);
+    expect(block).toBe(
+      ':::poll "Which \'database\' should we adopt? Next line"\n- PostgreSQL\n- MongoDB\n- Redis\n:::',
     );
+    // What the agent writes must parse back to the same poll.
+    const [poll] = extractPollsFromAst(compileMarkdownToAst(block!));
+    expect(poll?.question).toBe(validated.question);
+    expect(poll?.options).toEqual(validated.options);
   });
 
   test('rejects malformed or insufficient poll payloads before state injection', () => {
@@ -85,6 +91,6 @@ test.describe('Task 5 AI Agent structured validation and CRDT injection', () => 
 
     Y.applyUpdate(docB, Y.encodeStateAsUpdate(docA));
     expect(textB.toString()).toBe(textA.toString());
-    expect(textB.toString()).toContain('::: poll "When should we deploy?"\nFriday\nMonday\n:::');
+    expect(textB.toString()).toContain(':::poll "When should we deploy?"\n- Friday\n- Monday\n:::');
   });
 });

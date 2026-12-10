@@ -1,0 +1,22 @@
+# Development settings, loaded automatically by `docker compose up`: live reload from the source.
+# Production uses compose.yaml alone: `docker compose -f compose.yaml up --build`.
+services:
+  collaboration:
+    user: root
+    command: ["sh", "-c", "bun install && bun --watch index.ts"]
+    volumes:
+      - ./backend/collaboration-service:/app
+      - collaboration_node_modules:/app/node_modules
+
+  frontend:
+    build:
+      dockerfile: ../infra/nodejs/Dockerfile
+    user: root
+    command: ["sh", "-c", "bun install && bun run dev --hostname 0.0.0.0"]
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+
+volumes:
+  frontend_node_modules:
+  collaboration_node_modules:

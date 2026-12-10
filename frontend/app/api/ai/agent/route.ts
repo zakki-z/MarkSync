@@ -9,10 +9,25 @@ import {
   validateAuditPayload,
   validatePollPayload,
 } from '@/src/ai/agent';
-import { forbidden, mutationAllowed, sessionToken, unauthorized } from '@/src/server/session';
+import { authenticate } from '@/src/server/documentsProxy';
 
 const MAX_MARKDOWN_LENGTH = 50_000;
 const GEMINI_TIMEOUT_MS = 25_000;
+const RATE_LIMIT = 10;
+const RATE_WINDOW_MS = 60_000;
+
+// Calls per user in the current window. In memory: one frontend instance is deployed.
+const recentCalls = new Map<number, { windowStart: number; count: number }>();
+
+function withinRateLimit(userId: number, now = Date.now()): boolean {
+  const entry = recentCalls.get(userId);
+  if (!entry || now - entry.windowStart >= RATE_WINDOW_MS) {
+    recentCalls.set(userId, { windowStart: now, count: 1 });
+    return true;
+  }
+  entry.count++;
+  return entry.count <= RATE_LIMIT;
+}
 
 type GeminiApiResponse = {
   candidates?: Array<{
@@ -24,8 +39,15 @@ type GeminiApiResponse = {
 };
 
 export async function POST(request: Request): Promise<Response> {
-  if (!mutationAllowed(request)) return forbidden();
-  if (!sessionToken(request)) return unauthorized();
+  // Checks the Origin and validates the session with the Auth service, not just that a cookie exists.
+  const auth = await authenticate(request);
+  if ('error' in auth) return auth.error;
+  if (!withinRateLimit(auth.user.id)) {
+    return NextResponse.json(
+      { detail: 'Too many AI Agent requests. Please wait a minute and try again.' },
+      { status: 429 },
+    );
+  }
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
@@ -102,12 +124,15 @@ export async function POST(request: Request): Promise<Response> {
 
   const rawResult = (await upstream.json().catch(() => null)) as GeminiApiResponse | null;
   if (!upstream.ok) {
-    const status = upstream.status === 429 ? 429 : 502;
-    const message =
-      upstream.status === 429
-        ? 'Gemini API rate limit reached. Please try again in a moment.'
-        : rawResult?.error?.message || 'Gemini API returned an error.';
-    return NextResponse.json({ detail: message }, { status });
+    if (upstream.status === 429) {
+      return NextResponse.json(
+        { detail: 'Gemini API rate limit reached. Please try again in a moment.' },
+        { status: 429 },
+      );
+    }
+    // Gemini's message can describe the key or quota, so it is logged here and not relayed.
+    console.error('Gemini API error', upstream.status, rawResult?.error?.message);
+    return NextResponse.json({ detail: 'Gemini API returned an error.' }, { status: 502 });
   }
 
   const text = rawResult?.candidates?.[0]?.content?.parts

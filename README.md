@@ -1,6 +1,6 @@
 # MarkSync
 
-MarkSync is a university software engineering project for Markdown documents shared in workspaces. It delivers registration, login, workspaces with roles and invitations, documents with private/public visibility, a safe Markdown preview, WebSocket presence, and real-time collaborative editing: several people edit one document at the same time (Yjs and CodeMirror 6), see each other's cursors, and keep their changes across disconnects and restarts. AI features, Kafka and cloud deployment are not part of it yet.
+MarkSync is a university software engineering project for Markdown documents shared in workspaces. It delivers registration, login, workspaces with roles and invitations, documents with private/public visibility, a safe Markdown preview, WebSocket presence, and real-time collaborative editing: several people edit one document at the same time (Yjs and CodeMirror 6), see each other's cursors, and keep their changes across disconnects and restarts. Documents can contain live `:::poll` blocks, and an AI agent can synthesise polls from notes or audit a document. Kafka and cloud deployment are not part of it yet.
 
 ## Architecture
 
@@ -14,7 +14,7 @@ MarkSync is a university software engineering project for Markdown documents sha
 | Storage | PostgreSQL 17, MongoDB 7 | PostgreSQL: separate `marksync_auth`, `marksync_documents` and `marksync_workspaces` databases. MongoDB: the Yjs updates and snapshots that hold the live content of documents. Both in persistent volumes |
 | Gateway | Nginx, Docker Compose | One browser origin for pages, APIs, and `/ws` upgrades |
 
-AI and Notification directories remain future service skeletons and are not started by Compose. The Workspace service is started by Compose (internal port 8083, not routed through Nginx yet) and its Maven CI check is preserved.
+The AI agent runs inside the frontend (`/api/ai/agent`); the `backend/ai-service` and `backend/notification-service` directories are unused skeletons and are not started by Compose. The Workspace service is started by Compose (internal port 8083, not routed through Nginx yet) and its Maven CI check is preserved.
 
 Browser traffic goes through Nginx. `/auth` is a Next.js page; `/api/auth/*` is a Next.js adapter for FastAPI's internal `/auth/*` endpoints. `/api/documents/*` and `/api/workspaces/*/documents` forward requests to the Document Service; only `GET /api/documents/{id}` is open to anonymous visitors. `/ws` goes directly to Bun. Container hostnames are used only between services.
 
@@ -33,6 +33,12 @@ openssl rand -hex 24 # copy into POSTGRES_PASSWORD in .env
 docker compose up --build
 ```
 
+`docker compose up` also loads `compose.override.yaml`, the development setup: the frontend and the collaboration service run from your source with live reload. To run the production images instead (a standalone Next.js build, no source mounts, non-root users), use only the base file:
+
+```sh
+docker compose -f compose.yaml up --build -d
+```
+
 Open **http://127.0.0.1:8080** after the services finish starting. The initial build downloads dependencies and can take several minutes. `docker compose ps` and `docker compose logs --tail=50` show startup progress. Only Nginx publishes a host port.
 
 | Variable | Configuration |
@@ -42,6 +48,7 @@ Open **http://127.0.0.1:8080** after the services finish starting. The initial b
 | `PORT` | Optional gateway port, default `8080` |
 | `APP_ORIGINS` | Comma-separated exact browser origins; defaults to `http://127.0.0.1:8080,http://localhost:8080` |
 | `COOKIE_SECURE` | Default `false` for local HTTP; set `true` when serving HTTPS |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Optional, frontend server only: enables the AI agent; without a key the agent answers `503` |
 | `AUTH_SERVICE_URL` | Internal FastAPI URL used by the frontend and the Workspace Service (user lookup), set by Compose to `http://auth:8000` |
 | `INVITATION_TTL` | Optional, Workspace Service: how long an invitation can be accepted, default `7d` |
 | `WORKSPACE_SERVICE_URL` | Internal Workspace Service URL used by the Document Service, the Collaboration service and the frontend, set by Compose to `http://workspace:8083` |
@@ -138,6 +145,24 @@ Open a document in two browsers to edit it together: changes appear as they are 
 | Where the text lives | Yjs updates are stored append-only in MongoDB and compacted into snapshots. The `markdown` column in PostgreSQL is only the initial content: a document is seeded from it the first time it is opened. REST reads (including the public read-only page) return the live text. |
 | Limits | One collaboration instance; frames up to 4 MiB; edits are written after about 1 s (at most 5 s), and a crash can only lose what the clients still hold and re-send. |
 
+### Live polls
+
+A block such as the one below renders as a voting widget instead of text:
+
+```
+:::poll "What should our backend be?"
+- Node.js
+- Go
+- Python
+:::
+```
+
+The block is parsed by a custom micromark tokenizer into a `pollBlock` node of the Markdown AST (`frontend/src/dsl/pollCompiler.ts`) and rendered by `frontend/src/dsl/renderAst.tsx`. Votes live in a separate Yjs map keyed by poll and user id, never in the text, so each user has one vote that they can change or withdraw and everyone sees it live. Viewers see the results but cannot vote.
+
+### AI agent
+
+With `GEMINI_API_KEY` set, editors get an **AI Agent** menu in the document toolbar: **Synthesise Poll from Notes** turns a debate in the text into a `:::poll` block, and **Semantic Security Audit** adds warnings for secrets, non-inclusive terms or incomplete ADRs. The model must answer in a JSON schema, the answer is validated before anything is inserted, and the result is added to the shared Yjs document. Requests need a valid session and are limited to 10 a minute per user. See [the agent guide](docs/task5-ai-agent-guide.md).
+
 Manual checks: type in two browsers (two accounts) at the same time; switch one to **Offline** in DevTools, type, then go back online; run `docker compose restart collaboration` and reopen the document; open it as a Viewer and try to type (the editor is read-only, and a forged update is ignored by the server).
 
 ### Persistence and migrations
@@ -167,7 +192,7 @@ User ids are stored as plain strings with no foreign keys, because users live in
 8. Sign in with an account that is not a member: private documents are absent and joining the workspace over `/ws` is refused.
 9. Sign out and revisit `/documents`: you return to `/auth`; protected API requests return 401.
 
-The preview supports headings, paragraphs, emphasis, lists, quotes, links, and fenced code. Raw HTML is escaped and unsafe link schemes are not rendered. It is a small Markdown subset, not a complete CommonMark implementation.
+The preview parses CommonMark with remark/unified and renders headings, paragraphs, emphasis, lists, quotes, links, fenced code and `:::poll` blocks. Raw HTML is shown as text and unsafe link schemes are not rendered.
 
 ## Automated checks
 
@@ -219,6 +244,8 @@ bun run format:check
 bun test
 ```
 
+The chaos test (`tests/chaos.test.ts`) simulates three clients with delayed, reordered and dropped Yjs updates and asserts that they all converge; run it alone with `bun test tests/chaos.test.ts`.
+
 The storage and end-to-end tests also run against MongoDB when `MONGODB_URL` is set (CI does not start Mongo); for example `docker run -d -p 127.0.0.1:27018:27017 mongo:7` and `MONGODB_URL=mongodb://127.0.0.1:27018 bun test`.
 
 Full integration, with Compose running, from the repository root:
@@ -236,5 +263,7 @@ The persistence check creates an isolated account/document, restarts PostgreSQL,
 `.github/workflows/ci.yml` runs on PRs and main pushes: frontend ESLint, TypeScript, Prettier, build and Playwright; Auth Ruff lint/format, mypy and pytest; Maven verification; Collaboration TypeScript, formatting and Bun tests (convergence, offline merge and restart recovery included); and an isolated Compose integration job including PostgreSQL restarts. Lockfiles are enforced. No public cloud deployment is required. Failed integration runs upload Playwright traces; treat traces as sensitive test artifacts because they can include session data.
 
 There is no repository CodeRabbit configuration. An installed GitHub CodeRabbit integration can review the PR using its configured defaults. No CodeRabbit approval is assumed; actual feedback must be addressed after opening the PR. See [the PR draft](docs/task-1-pr.md) for scope and verification results.
+
+The TLA+ model of the sync protocol, its TLC results and how to run it are in [formal/README.md](formal/README.md).
 
 Architecture context is recorded in [ADR-001](docs/adr/ADR-001-real-time-concurrency-architecture-2.md) and [ADR-002](docs/adr/ADR-002-application-stack-and-document-storage-2.md). Synchronization is described in [ADR-006](docs/adr/ADR-006-collaborative-synchronization.md).

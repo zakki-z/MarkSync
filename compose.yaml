@@ -39,6 +39,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    restart: unless-stopped
 
   document:
     build:
@@ -73,12 +74,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    restart: unless-stopped
 
   collaboration:
     build:
       context: ./backend/collaboration-service
       dockerfile: ../../infra/nodejs/Dockerfile
-    command: ["sh", "-c", "bun install && bun --watch index.ts"]
     environment:
       PORT: "3001"
       AUTH_SERVICE_URL: http://auth:8000
@@ -87,18 +88,15 @@ services:
       MONGODB_URL: mongodb://mongo:27017
       APP_ORIGINS: ${APP_ORIGINS:-http://127.0.0.1:8080,http://localhost:8080}
       REVALIDATE_INTERVAL_MS: ${REVALIDATE_INTERVAL_MS:-10000}
-    volumes:
-      - ./backend/collaboration-service:/app
-      - collaboration_node_modules:/app/node_modules
     depends_on:
       mongo:
         condition: service_healthy
+    restart: unless-stopped
 
   frontend:
     build:
       context: ./frontend
-      dockerfile: ../infra/nodejs/Dockerfile
-    command: ["sh", "-c", "bun install && bun run dev --hostname 0.0.0.0"]
+      dockerfile: ../infra/frontend/Dockerfile
     environment:
       APP_ORIGINS: ${APP_ORIGINS:-http://127.0.0.1:8080,http://localhost:8080}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
@@ -108,14 +106,12 @@ services:
       COLLABORATION_SERVICE_URL: http://collaboration:3001
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
-    volumes:
-      - ./frontend:/app
-      - frontend_node_modules:/app/node_modules
     depends_on:
       - auth
       - document
       - workspace
       - collaboration
+    restart: unless-stopped
 
   nginx:
     build:
@@ -130,5 +126,3 @@ services:
 volumes:
   postgres_data:
   mongo_data:
-  frontend_node_modules:
-  collaboration_node_modules:

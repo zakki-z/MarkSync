@@ -133,6 +133,9 @@ jobs:
     name: Walking skeleton (Compose and Playwright)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      # Test the production images only, without the development override.
+      COMPOSE_FILE: compose.yaml
     steps:
       - uses: actions/checkout@v4
 
