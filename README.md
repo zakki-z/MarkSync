@@ -30,6 +30,7 @@ From the repository root:
 cp .env.example .env
 openssl rand -hex 32 # copy into JWT_SECRET_KEY in .env
 openssl rand -hex 24 # copy into POSTGRES_PASSWORD in .env
+openssl rand -hex 24 # copy into MONGO_PASSWORD in .env
 docker compose up --build
 ```
 
@@ -45,6 +46,8 @@ Open **http://127.0.0.1:8080** after the services finish starting. The initial b
 | --- | --- |
 | `JWT_SECRET_KEY` | Required, unique secret of at least 32 characters; shared by Auth, Documents and Workspaces |
 | `POSTGRES_PASSWORD` | Required; generate a hex value to avoid URL-encoding issues in the database URL |
+| `MONGO_PASSWORD` | Required; password of the MongoDB `marksync` user that the Collaboration service connects as (hex, so it needs no URL encoding) |
+| `AUTH_RATE_LIMIT` | Optional, Nginx: sign-up and login attempts per client IP, default `10r/m` with a burst of 10; others get `429` |
 | `PORT` | Optional gateway port, default `8080` |
 | `APP_ORIGINS` | Comma-separated exact browser origins; defaults to `http://127.0.0.1:8080,http://localhost:8080` |
 | `COOKIE_SECURE` | Default `false` for local HTTP; set `true` when serving HTTPS |
@@ -62,6 +65,16 @@ Open **http://127.0.0.1:8080** after the services finish starting. The initial b
 | `CORS_ORIGINS` | Explicit allowed origins for direct FastAPI development; the browser normally uses the same-origin adapter |
 
 If port 8080 is occupied, set both `PORT=18080` and `APP_ORIGINS=http://127.0.0.1:18080` in `.env`, then use that URL. For a standalone frontend, copy `frontend/env.sample` to `frontend/.env.local`, start the backend services, and run `bun install --frozen-lockfile && bun run dev` in `frontend`. Presence requires Nginx's `/ws` route; Compose is the supported integrated development environment.
+
+MongoDB requires authentication. Its user is created only when the `mongo_data` volume is first initialised, so a volume from before this change has none: either run `docker compose down -v` (deletes all data) or create the user once, with the password from `.env`:
+
+```sh
+docker compose up -d mongo
+docker compose exec mongo mongosh --quiet --eval 'db.getSiblingDB("admin").createUser({user: "marksync", pwd: "<MONGO_PASSWORD>", roles: ["root"]})'
+docker compose up -d
+```
+
+Nginx adds security headers (`nosniff`, no framing, a strict referrer policy) and hides server versions. HTTPS is not terminated here: behind a TLS proxy, set `COOKIE_SECURE=true`.
 
 Secrets and local environment files must not be committed. Use the same generated secrets across restarts. Changing the database password in `.env` does not change an already-created PostgreSQL role.
 
