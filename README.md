@@ -244,6 +244,12 @@ bun run format:check
 bun test
 ```
 
+The property-based chaos test (`tests/chaos.test.ts`) uses `fast-check` to simulate three clients with random edits, latency, out-of-order delivery, and dropped Yjs updates and asserts Strong Eventual Consistency. Run it locally with:
+
+```sh
+cd backend/collaboration-service && bun test tests/chaos.test.ts
+```
+
 The chaos test (`tests/chaos.test.ts`) simulates three clients with delayed, reordered and dropped Yjs updates and asserts that they all converge; run it alone with `bun test tests/chaos.test.ts`.
 
 The storage and end-to-end tests also run against MongoDB when `MONGODB_URL` is set (CI does not start Mongo); for example `docker run -d -p 127.0.0.1:27018:27017 mongo:7` and `MONGODB_URL=mongodb://127.0.0.1:27018 bun test`.
