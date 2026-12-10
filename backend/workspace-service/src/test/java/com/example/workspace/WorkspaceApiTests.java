@@ -9,6 +9,8 @@ import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import com.example.workspace.document.DocumentClient;
+import com.example.workspace.document.DocumentServiceUnavailableException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +19,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -25,6 +28,8 @@ import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -44,6 +49,8 @@ class WorkspaceApiTests {
     private WorkspaceRepository workspaces;
     @Autowired
     private WorkspaceMemberRepository members;
+    @MockitoBean
+    private DocumentClient documents;
     @Value("${JWT_SECRET_KEY}")
     private String secret;
 
@@ -174,6 +181,18 @@ class WorkspaceApiTests {
 
         mvc.perform(get(location).header("Authorization", owner)).andExpect(status().isNotFound());
         assertThat(members.findAllByWorkspaceId(id)).isEmpty();
+        verify(documents).deleteAllIn(id, OWNER_ID);
+    }
+
+    @Test
+    void workspaceIsKeptWhenItsDocumentsCannotBeDeleted() throws Exception {
+        String location = createdLocation(owner, "Kept", "PRIVATE");
+        doThrow(new DocumentServiceUnavailableException("Document service is unavailable", null))
+                .when(documents).deleteAllIn(idOf(location), OWNER_ID);
+
+        mvc.perform(delete(location).header("Authorization", owner)).andExpect(status().isServiceUnavailable());
+
+        mvc.perform(get(location).header("Authorization", owner)).andExpect(status().isOk());
     }
 
     @Test

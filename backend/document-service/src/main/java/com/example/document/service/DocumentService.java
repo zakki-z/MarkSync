@@ -10,4 +10,5 @@ public interface DocumentService {
     DocumentDTO getById(Long id, String userId);
     DocumentDTO update(Long id, DocumentDTO dto, String userId);
     void delete(Long id, String userId);
+    void deleteAllIn(Long workspaceId, String userId);
 }

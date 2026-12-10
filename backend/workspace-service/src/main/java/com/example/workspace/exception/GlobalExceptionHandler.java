@@ -1,6 +1,7 @@
 package com.example.workspace.exception;
 
 import com.example.workspace.directory.UserDirectoryUnavailableException;
+import com.example.workspace.document.DocumentServiceUnavailableException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -43,6 +44,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(UserDirectoryUnavailableException.class)
     public ResponseEntity<ProblemDetail> directoryDown(UserDirectoryUnavailableException ex) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+    }
+
+    @ExceptionHandler(DocumentServiceUnavailableException.class)
+    public ResponseEntity<ProblemDetail> documentsDown(DocumentServiceUnavailableException ex) {
         return problem(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
     }
 

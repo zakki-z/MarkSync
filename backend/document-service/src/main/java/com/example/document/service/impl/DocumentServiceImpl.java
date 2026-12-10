@@ -72,6 +72,13 @@ public class DocumentServiceImpl implements DocumentService {
         dao.deleteById(id);
     }
 
+    @Override
+    @Transactional
+    public void deleteAllIn(Long workspaceId, String userId) {
+        requireAccess(policy.canDeleteAllIn(userId, workspaceId));
+        dao.deleteAllByWorkspaceId(workspaceId);
+    }
+
     private Document findDocument(Long id) {
         return dao.findById(id).orElseThrow(() -> new ResourceNotFoundException("Document not found: " + id));
     }

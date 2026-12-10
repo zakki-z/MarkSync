@@ -52,7 +52,7 @@ Open **http://127.0.0.1:8080** after the services finish starting. The initial b
 | `AUTH_SERVICE_URL` | Internal FastAPI URL used by the frontend and the Workspace Service (user lookup), set by Compose to `http://auth:8000` |
 | `INVITATION_TTL` | Optional, Workspace Service: how long an invitation can be accepted, default `7d` |
 | `WORKSPACE_SERVICE_URL` | Internal Workspace Service URL used by the Document Service, the Collaboration service and the frontend, set by Compose to `http://workspace:8083` |
-| `DOCUMENT_SERVICE_URL` | Internal Spring URL, set by Compose to `http://document:8082` (used by the frontend and by the Collaboration service for document access checks) |
+| `DOCUMENT_SERVICE_URL` | Internal Spring URL, set by Compose to `http://document:8082` (used by the frontend, by the Collaboration service for document access checks, and by the Workspace Service to delete a workspace's documents with it) |
 | `COLLABORATION_SERVICE_URL` | Internal Bun URL, set by Compose to `http://collaboration:3001`; the frontend server reads the live Markdown from it |
 | `MONGODB_URL`, `MONGODB_DATABASE` | Collaboration service: where Yjs state is stored; Compose sets `mongodb://mongo:27017`, the database defaults to `marksync_collaboration` |
 | `REVALIDATE_INTERVAL_MS` | Optional, Collaboration service: how often joined workspaces are checked against the Workspace Service, default `10000` in Compose and `30000` without it |

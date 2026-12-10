@@ -35,4 +35,8 @@ public class DocumentDAO {
     public void deleteById(Long id) {
         repository.deleteById(id);
     }
+
+    public int deleteAllByWorkspaceId(Long workspaceId) {
+        return repository.deleteAllByWorkspaceId(workspaceId);
+    }
 }

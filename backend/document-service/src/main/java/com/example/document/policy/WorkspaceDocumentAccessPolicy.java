@@ -41,6 +41,11 @@ public class WorkspaceDocumentAccessPolicy implements DocumentAccessPolicy {
         return accessOf(userId, workspaceId).filter(WorkspaceAccess::canEdit).isPresent();
     }
 
+    @Override
+    public boolean canDeleteAllIn(String userId, Long workspaceId) {
+        return accessOf(userId, workspaceId).filter(WorkspaceAccess::canManageWorkspace).isPresent();
+    }
+
     private Optional<WorkspaceAccess> accessOf(String userId, Long workspaceId) {
         return userId == null ? Optional.empty() : workspaces.accessOf(userId, workspaceId);
     }

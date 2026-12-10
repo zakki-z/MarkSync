@@ -57,7 +57,7 @@ class DocumentApiTests {
     void setUp() throws Exception {
         repository.deleteAll();
         when(workspaces.accessOf(anyString(), anyLong())).thenReturn(Optional.empty());
-        when(workspaces.accessOf("7", 5L)).thenReturn(Optional.of(new WorkspaceAccess(true)));
+        when(workspaces.accessOf("7", 5L)).thenReturn(Optional.of(new WorkspaceAccess(true, true)));
         when(workspaces.accessOf("8", 5L)).thenReturn(Optional.of(new WorkspaceAccess(true)));
         when(workspaces.accessOf("9", 5L)).thenReturn(Optional.of(new WorkspaceAccess(false)));
         owner = token("7", Instant.now().plusSeconds(600), secret);
@@ -87,6 +87,20 @@ class DocumentApiTests {
                 .andExpect(jsonPath("$.visibility").value("PUBLIC"));
         mvc.perform(delete(location).header("Authorization", owner)).andExpect(status().isNoContent());
         mvc.perform(get(location).header("Authorization", owner)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void onlyAWorkspaceOwnerCanDeleteAllItsDocuments() throws Exception {
+        create(owner, BODY);
+        create(editor, BODY);
+
+        mvc.perform(delete(COLLECTION).header("Authorization", editor)).andExpect(status().isForbidden());
+        mvc.perform(delete(COLLECTION).header("Authorization", stranger)).andExpect(status().isForbidden());
+        mvc.perform(delete(COLLECTION)).andExpect(status().isUnauthorized());
+        mvc.perform(get(COLLECTION).header("Authorization", owner)).andExpect(jsonPath("$", hasSize(2)));
+
+        mvc.perform(delete(COLLECTION).header("Authorization", owner)).andExpect(status().isNoContent());
+        mvc.perform(get(COLLECTION).header("Authorization", owner)).andExpect(jsonPath("$", hasSize(0)));
     }
 
     @Test

@@ -56,7 +56,7 @@ public class HttpWorkspaceClient implements WorkspaceClient {
             Membership membership = http.get().uri("/api/workspaces/{id}/membership", workspaceId)
                     .header("Authorization", "Bearer " + tokens.issueFor(userId))
                     .retrieve().body(Membership.class);
-            return Optional.of(new WorkspaceAccess(membership.canEdit()));
+            return Optional.of(new WorkspaceAccess(membership.canEdit(), membership.canManageWorkspace()));
         } catch (HttpClientErrorException.NotFound e) {
             return Optional.empty();
         } catch (RestClientException e) {
@@ -64,7 +64,7 @@ public class HttpWorkspaceClient implements WorkspaceClient {
         }
     }
 
-    private record Membership(boolean canEdit) {
+    private record Membership(boolean canEdit, boolean canManageWorkspace) {
     }
 
     private record WorkspaceSummary(Long id, String name, String ownerId) {
