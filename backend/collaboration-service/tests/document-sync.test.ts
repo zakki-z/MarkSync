@@ -190,6 +190,44 @@ describe('who may join', () => {
   });
 });
 
+describe('poll votes', () => {
+  const votesOf = (doc: Y.Doc) => doc.getMap<string>('pollVotes').toJSON();
+
+  test('a user can only cast, change or withdraw their own vote', async () => {
+    editor(1);
+    editor(2);
+    const ada = new SyncPeer(app, 1, DOC);
+    const bob = new SyncPeer(app, 2, DOC);
+    await ada.join();
+    await bob.join();
+
+    bob.doc.getMap('pollVotes').set('poll_a::2', 'Go');
+    await bob.settle();
+    await ada.settle();
+
+    // Ada votes, then tries to vote as Bob, as a third user, and to remove Bob's vote.
+    ada.doc.transact(() => {
+      const votes = ada.doc.getMap('pollVotes');
+      votes.set('poll_a::1', 'Node.js');
+      votes.set('poll_a::3', 'Python');
+      votes.set('poll_a::2', 'Python');
+    });
+    ada.doc.getMap('pollVotes').delete('poll_a::2');
+    await ada.settle();
+    await bob.settle();
+    await ada.settle();
+
+    const expected = { 'poll_a::1': 'Node.js', 'poll_a::2': 'Go' };
+    expect(votesOf(app.documents.get(DOC)!.doc)).toEqual(expected);
+    expect(votesOf(bob.doc)).toEqual(expected);
+    expect(votesOf(ada.doc)).toEqual(expected);
+
+    ada.doc.getMap('pollVotes').delete('poll_a::1');
+    await ada.settle();
+    expect(votesOf(app.documents.get(DOC)!.doc)).toEqual({ 'poll_a::2': 'Go' });
+  });
+});
+
 describe('read-only enforcement on the server', () => {
   test('a viewer receives live edits but cannot write, even with a forged client', async () => {
     editor(1);

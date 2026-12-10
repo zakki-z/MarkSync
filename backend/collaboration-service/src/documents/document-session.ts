@@ -2,9 +2,10 @@ import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 import * as syncProtocol from 'y-protocols/sync';
 import * as Y from 'yjs';
-import type { Connection } from '../connection';
+import { Connection } from '../connection';
 import { encodeFrame, FrameKind } from '../document-frames';
 import { DocumentAwareness } from './document-awareness';
+import { enforceVoteOwnership } from './poll-votes';
 import type { DocumentPersistence } from '../persistence/document-persistence';
 
 export type PersistenceOptions = {
@@ -61,6 +62,9 @@ export class DocumentSession {
   ) {
     this.updatesSinceCompaction = pendingUpdates;
     doc.on('update', this.onUpdate);
+    enforceVoteOwnership(doc, (origin) =>
+      origin instanceof Connection ? origin.user.id : undefined,
+    );
     this.awareness = new DocumentAwareness(doc, (update, origin) => {
       const frame = awarenessFrame(this.documentId, update);
       for (const connection of this.members.keys())
