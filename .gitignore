@@ -3,3 +3,11 @@
 .idea/
 formal/states/
 formal/*_TTrace_*
+
+# Terraform: local working files, state and per-environment settings
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+backend.hcl

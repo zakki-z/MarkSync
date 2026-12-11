@@ -1,0 +1,111 @@
+# GitHub Actions signs in with short-lived OIDC tokens, so no AWS access key is stored in GitHub.
+# Only jobs running in the repository's `production` environment can assume the deploy role.
+
+locals {
+  github_oidc_url = "https://token.actions.githubusercontent.com"
+  github_oidc_arn = (
+    var.create_github_oidc_provider
+    ? aws_iam_openid_connect_provider.github[0].arn
+    : "arn:aws:iam::${local.account_id}:oidc-provider/token.actions.githubusercontent.com"
+  )
+  # The default role-session-name of aws-actions/configure-aws-credentials; SSM session ids start with it.
+  github_session_name = "GitHubActions"
+}
+
+resource "aws_iam_openid_connect_provider" "github" {
+  count = var.create_github_oidc_provider ? 1 : 0
+
+  url            = local.github_oidc_url
+  client_id_list = ["sts.amazonaws.com"]
+}
+
+data "aws_iam_policy_document" "github_assume" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+
+    principals {
+      type        = "Federated"
+      identifiers = [local.github_oidc_arn]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:sub"
+      values   = ["repo:${var.github_repository}:environment:${var.github_environment}"]
+    }
+  }
+}
+
+resource "aws_iam_role" "github_deploy" {
+  name                 = "${local.name}-github-deploy"
+  assume_role_policy   = data.aws_iam_policy_document.github_assume.json
+  max_session_duration = 3600
+}
+
+data "aws_iam_policy_document" "github_deploy" {
+  statement {
+    sid       = "EcrLogin"
+    actions   = ["ecr:GetAuthorizationToken"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid = "EcrPush"
+    actions = [
+      "ecr:BatchCheckLayerAvailability",
+      "ecr:BatchGetImage",
+      "ecr:CompleteLayerUpload",
+      "ecr:DescribeImages",
+      "ecr:GetDownloadUrlForLayer",
+      "ecr:InitiateLayerUpload",
+      "ecr:PutImage",
+      "ecr:UploadLayerPart",
+    ]
+    resources = [for repo in aws_ecr_repository.app : repo.arn]
+  }
+
+  statement {
+    sid       = "FindServer"
+    actions   = ["ec2:DescribeInstances"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid     = "StartSessionOnServer"
+    actions = ["ssm:StartSession"]
+    resources = [
+      aws_instance.app.arn,
+      "arn:aws:ssm:${var.region}:${local.account_id}:document/SSM-SessionManagerRunShell",
+    ]
+  }
+
+  statement {
+    sid       = "ManageOwnSessions"
+    actions   = ["ssm:TerminateSession", "ssm:ResumeSession"]
+    resources = ["arn:aws:ssm:*:${local.account_id}:session/${local.github_session_name}-*"]
+  }
+
+  statement {
+    sid       = "AnsibleFileTransfer"
+    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    resources = ["${aws_s3_bucket.ssm_transfer.arn}/*"]
+  }
+
+  statement {
+    sid       = "AnsibleFileTransferList"
+    actions   = ["s3:ListBucket", "s3:GetBucketLocation"]
+    resources = [aws_s3_bucket.ssm_transfer.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "github_deploy" {
+  name   = "deploy"
+  role   = aws_iam_role.github_deploy.id
+  policy = data.aws_iam_policy_document.github_deploy.json
+}
