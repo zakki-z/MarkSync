@@ -23,8 +23,8 @@ resource "aws_iam_openid_connect_provider" "github" {
 
 data "aws_iam_policy_document" "github_assume" {
   for_each = {
-    push   = "repo:${var.github_repository}:ref:refs/heads/main"
-    deploy = "repo:${var.github_repository}:environment:${var.github_environment}"
+    push   = "${var.github_oidc_subject}:ref:refs/heads/main"
+    deploy = "${var.github_oidc_subject}:environment:${var.github_environment}"
   }
 
   statement {
@@ -92,8 +92,9 @@ resource "aws_iam_role" "github_deploy" {
 
 data "aws_iam_policy_document" "github_deploy" {
   statement {
-    sid       = "FindServer"
-    actions   = ["ec2:DescribeInstances"]
+    sid = "FindServer"
+    # The aws_ec2 inventory plugin (amazon.aws 12) reads the availability zones as well as the instances.
+    actions   = ["ec2:DescribeInstances", "ec2:DescribeAvailabilityZones"]
     resources = ["*"]
   }
 

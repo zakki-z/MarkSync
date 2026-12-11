@@ -1,5 +1,5 @@
 # Finds the server by the tags Terraform puts on it. Needs AWS credentials (aws sso login, or the
-# GitHub deploy role) with ec2:DescribeInstances.
+# GitHub deploy role) with ec2:DescribeInstances and ec2:DescribeAvailabilityZones.
 plugin: amazon.aws.aws_ec2
 regions:
   - eu-west-2

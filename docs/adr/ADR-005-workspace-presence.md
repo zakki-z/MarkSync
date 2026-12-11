@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-11
-- **Related:** [ADR-001](ADR-001-real-time-concurrency-architecture-2.md), [ADR-003](ADR-003-workspace-document-authorization.md), [ADR-004](ADR-004-invitations-and-membership.md)
+- **Related:** [ADR-001](ADR-001-real-time-concurrency-architecture.md), [ADR-003](ADR-003-workspace-document-authorization.md), [ADR-004](ADR-004-invitations-and-membership.md)
 
 ## Context
 

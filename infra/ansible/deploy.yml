@@ -1,6 +1,16 @@
 # Deploys one image version. Run site.yml first, once, on a new server.
 #   ansible-playbook deploy.yml -e image_tag=<commit SHA>
 # Rolling back is the same command with the previous SHA.
+- name: Check the server was found
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Fail instead of deploying to no host
+      ansible.builtin.assert:
+        that: groups['marksync'] | default([]) | length > 0
+        fail_msg: No running server is tagged Project=marksync, Environment=production in eu-west-2.
+        quiet: true
+
 - name: Deploy MarkSync
   hosts: marksync
   roles:
