@@ -24,7 +24,7 @@ Start the service, loading `.env` before application imports:
 uv run uvicorn app.main:app --reload --env-file .env --host 127.0.0.1 --port 8000
 ```
 
-Open <http://localhost:8000/docs> for the API. The frontend runs separately at <http://localhost:3000/auth>; see [frontend setup](../../frontend/README.md).
+Open <http://localhost:8000/docs> for the API. The frontend runs separately at <http://localhost:3000/auth>; see [Development](../../docs/development.md).
 
 ## API endpoints
 

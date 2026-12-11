@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-11
-- **Related:** [ADR-002: Application Stack and Document Storage](ADR-002-application-stack-and-document-storage-2.md)
+- **Related:** [ADR-002: Application Stack and Document Storage](ADR-002-application-stack-and-document-storage.md)
 
 ## Context
 

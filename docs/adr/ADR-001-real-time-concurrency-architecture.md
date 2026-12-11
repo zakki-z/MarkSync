@@ -3,7 +3,7 @@
 - **Status:** Proposed (to become *Accepted* when this PR is merged after peer review)
 - **Date:** 2026-10-24
 - **Deciders:** MarkSync team
-- **Related:** [ADR-002: Application Stack and Document Storage](ADR-002-application-stack-and-document-storage-2.md)
+- **Related:** [ADR-002: Application Stack and Document Storage](ADR-002-application-stack-and-document-storage.md)
 
 ## Task 1 implementation scope (2026-10-28)
 
