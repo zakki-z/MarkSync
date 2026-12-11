@@ -3,7 +3,7 @@
 - **Status:** Proposed (to become *Accepted* when this PR is merged after peer review)
 - **Date:** 2026-10-24
 - **Deciders:** MarkSync team
-- **Related:** [ADR-001: Real-Time Concurrency Architecture](ADR-001-real-time-concurrency-architecture-2.md)
+- **Related:** [ADR-001: Real-Time Concurrency Architecture](ADR-001-real-time-concurrency-architecture.md)
 
 ## Task 1 implementation scope (2026-10-28)
 
