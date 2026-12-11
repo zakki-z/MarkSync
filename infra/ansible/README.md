@@ -36,11 +36,11 @@ ansible-inventory --graph   # should list the server's instance id under @marksy
    ```
 
 3. Build and push the images for the current commit (from the repository root). They are built for
-   `linux/amd64`; on an Apple Silicon Mac this runs under emulation and takes a while. GitHub Actions
-   will do this step once the pipeline is added.
+   `linux/amd64`; on an Apple Silicon Mac this runs under emulation and takes a while. After this first
+   deployment, the CD workflow does steps 3 and 4 (see [docs/deployment.md](../../docs/deployment.md)).
 
    ```sh
-   scripts/push-images.sh "$(terraform -chdir=infra/terraform/production output -raw ecr_registry)"
+   scripts/push-images.sh
    ```
 
 4. Deploy that commit:
@@ -51,7 +51,7 @@ ansible-inventory --graph   # should list the server's instance id under @marksy
 
 ## Day to day
 
-- **Roll back:** run `deploy.yml` with the previous commit's SHA. Images in ECR are never overwritten, and
+- **Roll back:** run the CD workflow by hand with the previous commit's SHA, or run `deploy.yml` with it. Images in ECR are never overwritten, and
   the last 30 are kept.
 - **Look at the server:** `aws ssm start-session --target <instance id>`, then
   `sudo docker compose -f /opt/marksync/compose.yaml -f /opt/marksync/compose.prod.yaml ps`, or
