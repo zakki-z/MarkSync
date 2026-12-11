@@ -19,8 +19,8 @@ On your machine, in addition to the AWS CLI and your `aws sso login` session fro
 ```sh
 brew install session-manager-plugin
 cd infra/ansible
-python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt
+uv venv --python 3.12 .venv && . .venv/bin/activate   # ansible-core needs Python 3.12+
+uv pip install -r requirements.txt
 ansible-galaxy collection install -r requirements.yml
 ansible-inventory --graph   # should list the server's instance id under @marksync
 ```
