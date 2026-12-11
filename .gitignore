@@ -11,3 +11,6 @@ formal/*_TTrace_*
 *.tfvars
 !*.tfvars.example
 backend.hcl
+
+# Ansible: local virtual environment
+infra/ansible/.venv/

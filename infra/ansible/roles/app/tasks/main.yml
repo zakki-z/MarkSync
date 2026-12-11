@@ -1,0 +1,95 @@
+- name: Check the image version to deploy
+  ansible.builtin.assert:
+    that: image_tag | default('') is match('^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$')
+    fail_msg: Pass the image tag to deploy, normally the commit SHA, with -e image_tag=<tag>.
+
+- name: Create the deployment directories
+  ansible.builtin.file:
+    path: "{{ app_dir }}/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ ([''] + app_files | map('dirname') | list) | unique }}"
+
+- name: Copy the Compose files and their configuration
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../{{ item }}"
+    dest: "{{ app_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ app_files }}"
+
+# Read on the server with its own role, so the secrets never pass through the machine running Ansible.
+- name: Read the secrets from Parameter Store
+  ansible.builtin.command:
+    argv:
+      - /snap/bin/aws
+      - ssm
+      - get-parameters-by-path
+      - --path
+      - "{{ app_parameter_path }}"
+      - --with-decryption
+      - --region
+      - "{{ marksync_region }}"
+      - --output
+      - json
+  register: app_parameters
+  changed_when: false
+  no_log: true
+
+- name: Collect the secrets by name
+  ansible.builtin.set_fact:
+    app_secrets: "{{ dict(app_names | zip(app_values)) }}"
+  vars:
+    app_list: "{{ (app_parameters.stdout | from_json).Parameters }}"
+    app_names: "{{ app_list | map(attribute='Name') | map('basename') | list }}"
+    app_values: "{{ app_list | map(attribute='Value') | list }}"
+  no_log: true
+
+- name: Check that every required secret exists
+  ansible.builtin.assert:
+    that: app_required_secrets | difference(app_secrets.keys()) | length == 0
+    fail_msg: "Missing in Parameter Store under {{ app_parameter_path }}: {{ app_required_secrets | difference(app_secrets.keys()) | join(', ') }}"
+
+- name: Write the environment file
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ app_dir }}/.env"
+    owner: root
+    group: root
+    mode: "0600"
+  diff: false
+  no_log: true
+
+- name: Pull the images
+  ansible.builtin.command:
+    cmd: docker compose pull --quiet
+    chdir: "{{ app_dir }}"
+  changed_when: false
+
+- name: Start the stack and wait until every service is healthy
+  ansible.builtin.command:
+    cmd: docker compose up --detach --no-build --remove-orphans --wait --wait-timeout 300
+    chdir: "{{ app_dir }}"
+  register: app_up
+  changed_when: app_up.stderr is search('Created|Recreated|Started')
+
+- name: Remove images unused for 10 days
+  ansible.builtin.command:
+    cmd: docker image prune --all --force --filter until=240h
+  register: app_prune
+  changed_when: "'Total reclaimed space: 0B' not in app_prune.stdout"
+
+- name: Check the site over HTTPS
+  ansible.builtin.uri:
+    url: "https://{{ marksync_domain }}/healthz"
+    return_content: true
+  delegate_to: localhost
+  become: false
+  register: app_smoke
+  until: app_smoke.status == 200 and app_smoke.content == 'ok'
+  retries: 20
+  delay: 6
+  when: app_smoke_test | bool

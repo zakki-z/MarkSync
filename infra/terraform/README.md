@@ -12,7 +12,7 @@ deploys `compose.yaml` with `compose.prod.yaml`.
 
 - **Network:** a VPC with one public subnet. The firewall allows only ports 80 and 443; there is no SSH.
 - **Server:** Ubuntu 24.04 on `t3.medium` with a fixed public IP, IMDSv2 only, an encrypted root disk and a
-  separate encrypted data disk for the database and certificate volumes. The data disk is snapshotted
+  separate encrypted data disk for everything Docker stores, including the database and certificate volumes. The data disk is snapshotted
   daily and the snapshots are kept for 7 days.
 - **Images:** six private ECR repositories with immutable tags and scanning on push.
 - **Secrets:** `JWT_SECRET_KEY`, `POSTGRES_PASSWORD` and `MONGO_PASSWORD`, generated and stored as
