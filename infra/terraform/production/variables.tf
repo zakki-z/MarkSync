@@ -34,10 +34,20 @@ variable "protect_instance" {
   default     = true
 }
 
-variable "github_repository" {
-  description = "owner/name of the repository whose `production` environment may deploy."
+variable "github_oidc_subject" {
+  description = <<-EOT
+    How GitHub names the repository in the `sub` claim of its OIDC tokens. This repository uses
+    immutable subjects, `repo:<owner>@<owner id>/<name>@<repository id>`, which stay tied to it even if
+    it is renamed. Read the value with
+    `gh api repos/<owner>/<name>/actions/oidc/customization/sub --jq .sub_claim_prefix`.
+  EOT
   type        = string
-  default     = "zakki-z/MarkSync"
+  default     = "repo:zakki-z@159003869/MarkSync@1425551299"
+
+  validation {
+    condition     = startswith(var.github_oidc_subject, "repo:")
+    error_message = "github_oidc_subject is the claim prefix and starts with \"repo:\"."
+  }
 }
 
 variable "github_environment" {

@@ -29,8 +29,11 @@ resource "aws_iam_role_policy_attachment" "app" {
 # Parameters use the AWS managed key (aws/ssm), whose key policy already allows decryption through SSM.
 data "aws_iam_policy_document" "app_secrets" {
   statement {
-    actions   = ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"]
-    resources = ["arn:aws:ssm:${var.region}:${local.account_id}:parameter${local.parameter_prefix}/*"]
+    actions = ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"]
+    resources = [
+      "arn:aws:ssm:${var.region}:${local.account_id}:parameter${local.parameter_prefix}",
+      "arn:aws:ssm:${var.region}:${local.account_id}:parameter${local.parameter_prefix}/*",
+    ]
   }
 }
 
