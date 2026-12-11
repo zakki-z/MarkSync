@@ -94,3 +94,25 @@ run "budget_with_email" {
     error_message = "An alert email must create the budget."
   }
 }
+
+run "github_roles_trust_this_repository" {
+  command = plan
+
+  assert {
+    condition = anytrue([
+      for c in data.aws_iam_policy_document.github_assume["push"].statement[0].condition :
+      c.variable == "token.actions.githubusercontent.com:sub"
+      && toset(c.values) == toset(["repo:zakki-z@159003869/MarkSync@1425551299:ref:refs/heads/main"])
+    ])
+    error_message = "Only workflows on main may push images, using GitHub's immutable subject."
+  }
+
+  assert {
+    condition = anytrue([
+      for c in data.aws_iam_policy_document.github_assume["deploy"].statement[0].condition :
+      c.variable == "token.actions.githubusercontent.com:sub"
+      && toset(c.values) == toset(["repo:zakki-z@159003869/MarkSync@1425551299:environment:production"])
+    ])
+    error_message = "Only the production environment may deploy, using GitHub's immutable subject."
+  }
+}

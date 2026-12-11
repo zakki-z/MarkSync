@@ -23,8 +23,8 @@ resource "aws_iam_openid_connect_provider" "github" {
 
 data "aws_iam_policy_document" "github_assume" {
   for_each = {
-    push   = "repo:${var.github_repository}:ref:refs/heads/main"
-    deploy = "repo:${var.github_repository}:environment:${var.github_environment}"
+    push   = "${var.github_oidc_subject}:ref:refs/heads/main"
+    deploy = "${var.github_oidc_subject}:environment:${var.github_environment}"
   }
 
   statement {
