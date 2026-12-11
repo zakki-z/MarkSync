@@ -1,5 +1,7 @@
 # GitHub Actions signs in with short-lived OIDC tokens, so no AWS access key is stored in GitHub.
-# Only jobs running in the repository's `production` environment can assume the deploy role.
+# Two roles, each with only what its job needs:
+# - push: builds on the main branch may push images to ECR, without an approval.
+# - deploy: only jobs in the `production` environment (approved by a reviewer) may reach the server.
 
 locals {
   github_oidc_url = "https://token.actions.githubusercontent.com"
@@ -20,6 +22,11 @@ resource "aws_iam_openid_connect_provider" "github" {
 }
 
 data "aws_iam_policy_document" "github_assume" {
+  for_each = {
+    push   = "repo:${var.github_repository}:ref:refs/heads/main"
+    deploy = "repo:${var.github_repository}:environment:${var.github_environment}"
+  }
+
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
 
@@ -37,18 +44,18 @@ data "aws_iam_policy_document" "github_assume" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:environment:${var.github_environment}"]
+      values   = [each.value]
     }
   }
 }
 
-resource "aws_iam_role" "github_deploy" {
-  name                 = "${local.name}-github-deploy"
-  assume_role_policy   = data.aws_iam_policy_document.github_assume.json
+resource "aws_iam_role" "github_push" {
+  name                 = "${local.name}-github-push"
+  assume_role_policy   = data.aws_iam_policy_document.github_assume["push"].json
   max_session_duration = 3600
 }
 
-data "aws_iam_policy_document" "github_deploy" {
+data "aws_iam_policy_document" "github_push" {
   statement {
     sid       = "EcrLogin"
     actions   = ["ecr:GetAuthorizationToken"]
@@ -69,7 +76,21 @@ data "aws_iam_policy_document" "github_deploy" {
     ]
     resources = [for repo in aws_ecr_repository.app : repo.arn]
   }
+}
 
+resource "aws_iam_role_policy" "github_push" {
+  name   = "push-images"
+  role   = aws_iam_role.github_push.id
+  policy = data.aws_iam_policy_document.github_push.json
+}
+
+resource "aws_iam_role" "github_deploy" {
+  name                 = "${local.name}-github-deploy"
+  assume_role_policy   = data.aws_iam_policy_document.github_assume["deploy"].json
+  max_session_duration = 3600
+}
+
+data "aws_iam_policy_document" "github_deploy" {
   statement {
     sid       = "FindServer"
     actions   = ["ec2:DescribeInstances"]
