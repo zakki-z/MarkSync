@@ -92,8 +92,9 @@ resource "aws_iam_role" "github_deploy" {
 
 data "aws_iam_policy_document" "github_deploy" {
   statement {
-    sid       = "FindServer"
-    actions   = ["ec2:DescribeInstances"]
+    sid = "FindServer"
+    # The aws_ec2 inventory plugin (amazon.aws 12) reads the availability zones as well as the instances.
+    actions   = ["ec2:DescribeInstances", "ec2:DescribeAvailabilityZones"]
     resources = ["*"]
   }
 
