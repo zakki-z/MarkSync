@@ -1,0 +1,7 @@
+# Deploys one image version. Run site.yml first, once, on a new server.
+#   ansible-playbook deploy.yml -e image_tag=<commit SHA>
+# Rolling back is the same command with the previous SHA.
+- name: Deploy MarkSync
+  hosts: marksync
+  roles:
+    - app

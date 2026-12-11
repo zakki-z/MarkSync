@@ -1,0 +1,19 @@
+# Finds the server by the tags Terraform puts on it. Needs AWS credentials (aws sso login, or the
+# GitHub deploy role) with ec2:DescribeInstances.
+plugin: amazon.aws.aws_ec2
+regions:
+  - eu-west-2
+filters:
+  tag:Project: marksync
+  tag:Environment: production
+  instance-state-name: running
+hostnames:
+  - instance-id
+keyed_groups: []
+groups:
+  marksync: "tags.Project == 'marksync'"
+compose:
+  # The data disk is attached as /dev/sdf (see infra/terraform/production/compute.tf).
+  data_volume_id: >-
+    block_device_mappings | selectattr('device_name', 'equalto', '/dev/sdf')
+    | map(attribute='ebs.volume_id') | list | first | default('')

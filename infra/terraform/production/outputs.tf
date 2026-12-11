@@ -18,8 +18,13 @@ output "ecr_registry" {
   value       = "${local.account_id}.dkr.ecr.${var.region}.amazonaws.com"
 }
 
+output "github_push_role_arn" {
+  description = "GitHub variable AWS_PUSH_ROLE_ARN: pushes images from the main branch."
+  value       = aws_iam_role.github_push.arn
+}
+
 output "github_deploy_role_arn" {
-  description = "Role for aws-actions/configure-aws-credentials in the production environment."
+  description = "GitHub variable AWS_DEPLOY_ROLE_ARN: deploys from the production environment."
   value       = aws_iam_role.github_deploy.arn
 }
 

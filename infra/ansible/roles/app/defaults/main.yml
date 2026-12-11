@@ -1,0 +1,16 @@
+app_dir: /opt/marksync
+app_parameter_path: /marksync/production
+app_auth_rate_limit: 10r/m
+# Checked over the internet from the machine running Ansible once the stack is healthy.
+app_smoke_test: true
+app_required_secrets:
+  - JWT_SECRET_KEY
+  - POSTGRES_PASSWORD
+  - MONGO_PASSWORD
+# Files the production stack reads at run time, relative to the repository root.
+app_files:
+  - compose.yaml
+  - compose.prod.yaml
+  - infra/caddy/Caddyfile
+  - infra/nginx/prod/real-ip.conf
+  - infra/postgres/init.sql

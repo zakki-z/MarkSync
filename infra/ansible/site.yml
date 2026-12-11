@@ -1,0 +1,8 @@
+# Prepares the server: updates, swap, the data disk and Docker. Safe to run again.
+#   ansible-playbook site.yml
+- name: Configure the MarkSync server
+  hosts: marksync
+  roles:
+    - base
+    - data_disk
+    - docker

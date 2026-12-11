@@ -12,13 +12,14 @@ deploys `compose.yaml` with `compose.prod.yaml`.
 
 - **Network:** a VPC with one public subnet. The firewall allows only ports 80 and 443; there is no SSH.
 - **Server:** Ubuntu 24.04 on `t3.medium` with a fixed public IP, IMDSv2 only, an encrypted root disk and a
-  separate encrypted data disk for the database and certificate volumes. The data disk is snapshotted
+  separate encrypted data disk for everything Docker stores, including the database and certificate volumes. The data disk is snapshotted
   daily and the snapshots are kept for 7 days.
 - **Images:** six private ECR repositories with immutable tags and scanning on push.
 - **Secrets:** `JWT_SECRET_KEY`, `POSTGRES_PASSWORD` and `MONGO_PASSWORD`, generated and stored as
   SecureStrings under `/marksync/production/`. Their values never appear in the plan or the state.
-- **Access:** a server role (SSM, image pulls, its own secrets), a GitHub OIDC role that only the
-  repository's `production` environment can assume, and an S3 bucket Ansible uses to copy files over SSM.
+- **Access:** a server role (SSM, image pulls, its own secrets); two GitHub OIDC roles, one that builds on
+  `main` use to push images and one that only the repository's `production` environment can use to
+  deploy; and an S3 bucket Ansible uses to copy files over SSM.
 - **Optional:** a monthly budget with email alerts.
 
 Expect roughly USD 40–45 a month in `eu-west-2`, mostly the instance. Check the AWS pricing calculator.

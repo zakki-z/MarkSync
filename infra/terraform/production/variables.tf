@@ -11,15 +11,15 @@ variable "instance_type" {
 }
 
 variable "root_volume_gb" {
-  description = "Root disk: operating system, Docker and its images."
+  description = "Root disk: the operating system and a swap file."
   type        = number
-  default     = 30
+  default     = 20
 }
 
 variable "data_volume_gb" {
-  description = "Separate disk for the PostgreSQL, MongoDB and Caddy volumes; snapshotted daily."
+  description = "Separate disk for everything Docker stores (images and the database and certificate volumes); snapshotted daily."
   type        = number
-  default     = 20
+  default     = 30
 }
 
 variable "snapshot_retention_days" {

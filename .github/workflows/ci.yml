@@ -154,6 +154,49 @@ jobs:
         working-directory: infra/terraform/production
         run: terraform init -backend=false -input=false && terraform validate && terraform test
 
+  ansible:
+    name: Ansible (server setup and deploy)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/ansible
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Ansible and collections
+        run: |
+          pip install -r requirements.txt
+          ansible-galaxy collection install -r requirements.yml
+
+      - name: Lint
+        run: ansible-lint --offline --profile production
+
+      # A static inventory: syntax checks need no AWS credentials.
+      - name: Check playbook syntax
+        run: |
+          ansible-playbook -i localhost, --syntax-check site.yml
+          ansible-playbook -i localhost, --syntax-check deploy.yml
+
+      - name: Check the image push script
+        working-directory: .
+        run: shellcheck scripts/push-images.sh
+
+  workflows:
+    name: GitHub Actions workflows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Also runs ShellCheck on every `run:` script.
+      - name: Lint the workflows
+        uses: docker://rhysd/actionlint:1.7.9
+        with:
+          args: -color
+
   walking-skeleton:
     name: Walking skeleton (Compose and Playwright)
     runs-on: ubuntu-24.04
@@ -178,12 +221,14 @@ jobs:
         run: bun x playwright install chromium
 
       - name: Generate isolated local secrets
+        # The readiness checks retry sign-up and login every second while services start.
         run: |
-          echo "JWT_SECRET_KEY=$(openssl rand -hex 32)" >> .env
-          echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> .env
-          echo "MONGO_PASSWORD=$(openssl rand -hex 24)" >> .env
-          # The readiness checks retry sign-up and login every second while services start.
-          echo "AUTH_RATE_LIMIT=600r/m" >> .env
+          {
+            echo "JWT_SECRET_KEY=$(openssl rand -hex 32)"
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"
+            echo "MONGO_PASSWORD=$(openssl rand -hex 24)"
+            echo "AUTH_RATE_LIMIT=600r/m"
+          } >> .env
 
       - name: Start Docker Compose
         run: docker compose up --build -d
