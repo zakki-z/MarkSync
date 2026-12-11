@@ -1,0 +1,26 @@
+# The data disk holds everything Docker stores and is the one that is snapshotted. On Nitro
+# instances it appears as an NVMe device whose serial is the EBS volume id.
+- name: Check that the inventory found the data disk
+  ansible.builtin.assert:
+    that: data_volume_id | default('') | length > 0
+    fail_msg: No EBS volume is attached as /dev/sdf; apply the Terraform first.
+
+- name: Wait for the data disk device
+  ansible.builtin.wait_for:
+    path: "{{ data_disk_device }}"
+    timeout: 120
+
+# Creates a file system only on an empty disk; an existing one is never reformatted.
+- name: Create the file system on a new data disk
+  community.general.filesystem:
+    dev: "{{ data_disk_device }}"
+    fstype: ext4
+
+- name: Mount the data disk
+  ansible.posix.mount:
+    src: "{{ data_disk_device }}"
+    path: "{{ marksync_data_mount }}"
+    fstype: ext4
+    # nofail: the server still boots if the disk is missing; Docker then waits for it (see docker role).
+    opts: defaults,noatime,nofail
+    state: mounted

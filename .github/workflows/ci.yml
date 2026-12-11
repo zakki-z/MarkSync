@@ -154,6 +154,37 @@ jobs:
         working-directory: infra/terraform/production
         run: terraform init -backend=false -input=false && terraform validate && terraform test
 
+  ansible:
+    name: Ansible (server setup and deploy)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/ansible
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Ansible and collections
+        run: |
+          pip install -r requirements.txt
+          ansible-galaxy collection install -r requirements.yml
+
+      - name: Lint
+        run: ansible-lint --offline --profile production
+
+      # A static inventory: syntax checks need no AWS credentials.
+      - name: Check playbook syntax
+        run: |
+          ansible-playbook -i localhost, --syntax-check site.yml
+          ansible-playbook -i localhost, --syntax-check deploy.yml
+
+      - name: Check the image push script
+        working-directory: .
+        run: shellcheck scripts/push-images.sh
+
   walking-skeleton:
     name: Walking skeleton (Compose and Playwright)
     runs-on: ubuntu-24.04

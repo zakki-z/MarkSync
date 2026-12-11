@@ -1,0 +1,4 @@
+# Controller tools: pip install -r requirements.txt (the SSM connection also needs session-manager-plugin)
+ansible-core>=2.21.7,<2.22
+ansible-lint>=26.11.1
+boto3>=1.44

@@ -1,0 +1,39 @@
+- name: Upgrade installed packages
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    upgrade: safe
+
+- name: Install automatic security updates
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+
+# The databases and the AWS CLI read secrets with the server's own role, never through Ansible.
+- name: Install the AWS CLI
+  community.general.snap:
+    name: aws-cli
+    classic: true
+
+- name: Create and enable the swap file
+  ansible.builtin.shell:
+    cmd: >-
+      fallocate -l {{ base_swap_size_mb }}M {{ base_swap_file }}
+      && chmod 600 {{ base_swap_file }}
+      && mkswap {{ base_swap_file }}
+      && swapon {{ base_swap_file }}
+    creates: "{{ base_swap_file }}"
+
+- name: Enable the swap file at boot
+  ansible.posix.mount:
+    src: "{{ base_swap_file }}"
+    path: none
+    fstype: swap
+    opts: sw
+    state: present
+
+- name: Prefer memory over swap
+  ansible.posix.sysctl:
+    name: vm.swappiness
+    value: "10"
+    state: present
